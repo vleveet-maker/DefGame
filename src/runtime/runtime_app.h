@@ -2,8 +2,16 @@
 
 #include <cstdint>
 #include <string>
+#include <memory>
+
+#include <d3d11.h>
+#include <wrl/client.h>
 
 namespace defgame::runtime {
+
+namespace capture {
+class ICaptureBackend;
+}
 
 struct RuntimeConfig {
   std::string source{"desktop"};
@@ -19,6 +27,7 @@ struct RuntimeConfig {
 class RuntimeApp {
 public:
   explicit RuntimeApp(RuntimeConfig config);
+  ~RuntimeApp();
 
   int run();
 
@@ -29,6 +38,10 @@ private:
   void log(const std::string& message) const;
 
   RuntimeConfig config_;
+  HWND window_handle_{nullptr};
+  Microsoft::WRL::ComPtr<ID3D11Device> device_;
+  Microsoft::WRL::ComPtr<ID3D11DeviceContext> device_context_;
+  std::unique_ptr<capture::ICaptureBackend> capture_backend_;
 };
 
 }  // namespace defgame::runtime

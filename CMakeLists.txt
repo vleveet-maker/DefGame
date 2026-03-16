@@ -11,11 +11,13 @@ enable_testing()
 
 add_executable(defgame_app
   src/app/main.cpp
+  src/capture/capture_backend.cpp
   src/runtime/runtime_app.cpp
 )
 
 target_include_directories(defgame_app PRIVATE src)
 target_compile_definitions(defgame_app PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+target_link_libraries(defgame_app PRIVATE d3d11 dxgi windowsapp)
 
 add_executable(smoke_runtime_boot
   tests/smoke/runtime_boot_smoke.cpp

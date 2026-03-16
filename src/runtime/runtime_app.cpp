@@ -1,14 +1,38 @@
 #include "runtime/runtime_app.h"
 
+#include "capture/capture_backend.h"
+
 #include <chrono>
 #include <cstdlib>
+#include <iostream>
 #include <iostream>
 #include <string>
 #include <thread>
 
+#include <windows.h>
+#include <d3d11.h>
+
 namespace defgame::runtime {
 
+namespace {
+
+using capture::CaptureBackendKind;
+
+CaptureBackendKind parse_backend_kind(const std::string& backend) {
+  if (backend == "wgc") {
+    return CaptureBackendKind::Wgc;
+  }
+  if (backend == "dxgi") {
+    return CaptureBackendKind::DxgiDuplication;
+  }
+  return CaptureBackendKind::Auto;
+}
+
+}  // namespace
+
 RuntimeApp::RuntimeApp(RuntimeConfig config) : config_(std::move(config)) {}
+
+RuntimeApp::~RuntimeApp() = default;
 
 int RuntimeApp::run() {
   if (!create_device()) {
@@ -29,17 +53,125 @@ int RuntimeApp::run() {
 }
 
 bool RuntimeApp::create_device() {
+  constexpr D3D_FEATURE_LEVEL requested_levels[] = {
+    D3D_FEATURE_LEVEL_11_1,
+    D3D_FEATURE_LEVEL_11_0,
+    D3D_FEATURE_LEVEL_10_1,
+  };
+  constexpr D3D_FEATURE_LEVEL fallback_levels[] = {
+    D3D_FEATURE_LEVEL_11_0,
+    D3D_FEATURE_LEVEL_10_1,
+    D3D_FEATURE_LEVEL_10_0,
+  };
+  D3D_FEATURE_LEVEL selected_level = D3D_FEATURE_LEVEL_11_0;
+
+  UINT device_flags = 0;
+#if defined(_DEBUG)
+  device_flags |= D3D11_CREATE_DEVICE_DEBUG;
+#endif
+
+  auto try_create = [&](D3D_DRIVER_TYPE driver_type, UINT flags, const D3D_FEATURE_LEVEL* levels, UINT level_count) -> HRESULT {
+    device_.Reset();
+    device_context_.Reset();
+    return D3D11CreateDevice(
+      nullptr,
+      driver_type,
+      nullptr,
+      flags,
+      levels,
+      level_count,
+      D3D11_SDK_VERSION,
+      &device_,
+      &selected_level,
+      &device_context_);
+  };
+
+  HRESULT hr = try_create(
+    D3D_DRIVER_TYPE_HARDWARE,
+    device_flags,
+    requested_levels,
+    static_cast<UINT>(std::size(requested_levels)));
+  if (FAILED(hr) && (device_flags & D3D11_CREATE_DEVICE_DEBUG) != 0U) {
+    hr = try_create(
+      D3D_DRIVER_TYPE_HARDWARE,
+      device_flags & ~D3D11_CREATE_DEVICE_DEBUG,
+      requested_levels,
+      static_cast<UINT>(std::size(requested_levels)));
+  }
+  if (FAILED(hr)) {
+    hr = try_create(
+      D3D_DRIVER_TYPE_HARDWARE,
+      0,
+      fallback_levels,
+      static_cast<UINT>(std::size(fallback_levels)));
+  }
+  if (FAILED(hr)) {
+    hr = try_create(
+      D3D_DRIVER_TYPE_WARP,
+      0,
+      fallback_levels,
+      static_cast<UINT>(std::size(fallback_levels)));
+  }
+
+  if (FAILED(hr)) {
+    log("device_create_failed");
+    return false;
+  }
+
   log("device_created");
   return true;
 }
 
 bool RuntimeApp::create_window() {
+  window_handle_ = GetConsoleWindow();
   log("window_created");
   return true;
 }
 
 bool RuntimeApp::initialize_backend() {
-  log("backend_initialized=" + config_.backend);
+  capture::CaptureContext context{
+    .device = device_.Get(),
+    .device_context = device_context_.Get(),
+    .window_handle = window_handle_,
+    .source = config_.source,
+    .synthetic_width = 1280,
+    .synthetic_height = 720,
+  };
+
+  const auto requested_kind = parse_backend_kind(config_.backend);
+  auto try_backend = [&](CaptureBackendKind kind, std::string& reason) -> bool {
+    auto backend = capture::CreateCaptureBackend(kind);
+    if (!backend) {
+      reason = "backend_factory_failed";
+      return false;
+    }
+    if (!backend->initialize(context, reason)) {
+      return false;
+    }
+    capture_backend_ = std::move(backend);
+    log(std::string("backend_selected=") + capture::ToString(kind));
+    log(std::string("backend_reason=") + reason);
+    return true;
+  };
+
+  std::string reason;
+  if (requested_kind == CaptureBackendKind::Auto) {
+    if (try_backend(CaptureBackendKind::Wgc, reason)) {
+      return true;
+    }
+    log(std::string("backend_attempt_failed=wgc:") + reason);
+    if (try_backend(CaptureBackendKind::DxgiDuplication, reason)) {
+      return true;
+    }
+    log(std::string("backend_attempt_failed=dxgi:") + reason);
+    return false;
+  }
+
+  if (!try_backend(requested_kind, reason)) {
+    log(std::string("backend_attempt_failed=") + capture::ToString(requested_kind) + ":" + reason);
+    return false;
+  }
+
   return true;
 }
 
