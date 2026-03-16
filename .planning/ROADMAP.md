@@ -29,11 +29,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   1. DefGame может захватывать и показывать видеопоток целевой игры или тестового окна в реальном времени
   2. Пользователь видит FPS и latency метрики, достаточные для оценки playability
   3. Базовый runtime работает без обязательной AI-обработки и служит контрольной точкой для дальнейших фаз
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 01-01: Исследовать и реализовать baseline capture backend и present path
-- [ ] 01-02: Добавить telemetry и benchmark harness
+- [ ] 01-01-PLAN.md - Build the native capture backend selector and flip-model baseline viewer
+- [ ] 01-02-PLAN.md - Add frame metrics, visible telemetry, and a benchmark JSON harness
 
 ### Phase 2: Session Shell
 **Goal**: Дать пользователю управляемый session flow перед запуском игры
