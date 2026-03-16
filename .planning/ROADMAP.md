@@ -12,7 +12,7 @@ DefGame starts as a latency-first MVP: сначала мы доказываем,
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Baseline Capture** - Собрать baseline capture/present loop и telemetry без тяжелой AI-магии
+- [x] **Phase 1: Baseline Capture** - Собрать baseline capture/present loop и telemetry без тяжелой AI-магии (completed 2026-03-16)
 - [ ] **Phase 2: Session Shell** - Добавить launcher flow с выбором игры, GPU и style prompt
 - [ ] **Phase 3: AI Main Path** - Подключить one-step enhancement и выводить результат на основной экран
 - [ ] **Phase 4: Adaptive Profiles** - Научить систему менять quality по GPU и типу игры
@@ -32,8 +32,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 2 plans
 
 Plans:
-- [ ] 01-01-PLAN.md - Build the native capture backend selector and flip-model baseline viewer
-- [ ] 01-02-PLAN.md - Add frame metrics, visible telemetry, and a benchmark JSON harness
+- [x] 01-01-PLAN.md - Build the native capture backend selector and flip-model baseline viewer
+- [x] 01-02-PLAN.md - Add frame metrics, visible telemetry, and a benchmark JSON harness
 
 ### Phase 2: Session Shell
 **Goal**: Дать пользователю управляемый session flow перед запуском игры
@@ -112,7 +112,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Baseline Capture | 0/2 | Not started | - |
+| 1. Baseline Capture | 2/2 | Complete   | 2026-03-16 |
 | 2. Session Shell | 0/2 | Not started | - |
 | 3. AI Main Path | 0/2 | Not started | - |
 | 4. Adaptive Profiles | 0/2 | Not started | - |
