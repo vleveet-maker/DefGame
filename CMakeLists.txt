@@ -32,6 +32,16 @@ target_compile_definitions(smoke_runtime_boot PRIVATE WIN32_LEAN_AND_MEAN NOMINM
 add_test(NAME smoke_runtime_boot COMMAND smoke_runtime_boot)
 set_tests_properties(smoke_runtime_boot PROPERTIES LABELS "smoke;phase1")
 
+add_executable(smoke_metrics_pipeline
+  tests/smoke/metrics_pipeline_smoke.cpp
+)
+
+target_include_directories(smoke_metrics_pipeline PRIVATE src)
+target_compile_definitions(smoke_metrics_pipeline PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+add_test(NAME smoke_metrics_pipeline COMMAND smoke_metrics_pipeline)
+set_tests_properties(smoke_metrics_pipeline PROPERTIES LABELS "smoke;phase1")
+
 add_executable(defgame_benchmark
   src/tools/benchmark_cli.cpp
   src/capture/capture_backend.cpp
