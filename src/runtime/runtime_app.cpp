@@ -3,10 +3,15 @@
 #include "capture/capture_backend.h"
 #include "presentation/presenter.h"
 #include "telemetry/frame_metrics.h"
+#include "telemetry/metrics_overlay.h"
 
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <thread>
 
@@ -44,6 +49,33 @@ CaptureBackendKind parse_backend_kind(const std::string& backend) {
   return CaptureBackendKind::Auto;
 }
 
+void write_report_json(
+  const std::string& report_json_path,
+  const telemetry::FrameMetricsSnapshot& snapshot,
+  const std::string& backend,
+  const std::string& source) {
+  if (report_json_path.empty()) {
+    return;
+  }
+
+  const std::filesystem::path output_path(report_json_path);
+  if (output_path.has_parent_path()) {
+    std::filesystem::create_directories(output_path.parent_path());
+  }
+
+  std::ofstream stream(output_path, std::ios::trunc);
+  stream << std::fixed << std::setprecision(3);
+  stream << "{\n"
+         << "  \"fps_avg\": " << snapshot.fps_avg << ",\n"
+         << "  \"fps_min\": " << snapshot.fps_min << ",\n"
+         << "  \"frame_ms_p95\": " << snapshot.frame_ms_p95 << ",\n"
+         << "  \"latency_ms_avg\": " << snapshot.latency_ms_avg << ",\n"
+         << "  \"backend\": \"" << backend << "\",\n"
+         << "  \"source\": \"" << source << "\",\n"
+         << "  \"frame_count\": " << snapshot.frame_count << "\n"
+         << "}\n";
+}
+
 }  // namespace
 
 RuntimeApp::RuntimeApp(RuntimeConfig config) : config_(std::move(config)) {}
@@ -69,11 +101,12 @@ int RuntimeApp::run() {
     return EXIT_FAILURE;
   }
   frame_metrics_ = std::make_unique<telemetry::FrameMetricsCollector>(120);
+  metrics_overlay_ = std::make_unique<telemetry::MetricsOverlay>(L"DefGame Baseline Output");
 
   log("runtime_ready");
 
   std::uint64_t presented_frames = 0;
-  std::uint64_t frame_id = 0;
+  std::uint64_t measured_frame_id = 0;
   auto start = std::chrono::steady_clock::now();
   while (true) {
     MSG message{};
@@ -92,7 +125,10 @@ int RuntimeApp::run() {
       break;
     }
 
-    frame_metrics_->recordCaptureStart(frame_id);
+    const bool measure_frame = !config_.benchmark_mode || presented_frames >= config_.warmup_frames;
+    if (measure_frame) {
+      frame_metrics_->recordCaptureStart(measured_frame_id);
+    }
     capture::FramePacket frame;
     if (!capture_backend_->tryAcquireFrame(frame, 16)) {
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -100,13 +136,28 @@ int RuntimeApp::run() {
     }
 
     if (presenter_->presentFrame(frame.texture.Get(), frame.width, frame.height)) {
-      frame_metrics_->recordPresentSubmit(frame_id);
-      telemetry::RecordPresentStatsFromSwapChain(presenter_->swap_chain(), *frame_metrics_);
       ++presented_frames;
-      ++frame_id;
+      if (measure_frame) {
+        frame_metrics_->recordPresentSubmit(measured_frame_id);
+        telemetry::RecordPresentStatsFromSwapChain(presenter_->swap_chain(), *frame_metrics_);
+        const auto snapshot = frame_metrics_->snapshot();
+        if (snapshot.latency_mode != active_latency_mode_) {
+          active_latency_mode_ = snapshot.latency_mode;
+          log("latency_mode=" + active_latency_mode_);
+        }
+        if (config_.metrics_overlay_enabled && !config_.benchmark_mode) {
+          metrics_overlay_->maybeUpdate(window_handle_, active_backend_label_, snapshot);
+        }
+        ++measured_frame_id;
+      }
+
+      if (config_.benchmark_mode && config_.frame_limit > 0 && measured_frame_id >= config_.frame_limit) {
+        break;
+      }
     }
   }
 
+  write_report_json(config_.report_json_path, frame_metrics_->snapshot(), active_backend_label_, config_.source);
   log("present_loop_frames=" + std::to_string(presented_frames));
   return EXIT_SUCCESS;
 }
@@ -210,7 +261,7 @@ bool RuntimeApp::create_window() {
     return false;
   }
 
-  ShowWindow(window_handle_, SW_SHOWNA);
+  ShowWindow(window_handle_, config_.benchmark_mode ? SW_HIDE : SW_SHOWNA);
   UpdateWindow(window_handle_);
   log("window_created");
   return true;

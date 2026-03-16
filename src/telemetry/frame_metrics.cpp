@@ -134,6 +134,7 @@ FrameMetricsSnapshot FrameMetricsCollector::snapshot() const {
 
 void RecordPresentStatsFromSwapChain(IDXGISwapChain* swap_chain, FrameMetricsCollector& collector) {
   if (swap_chain == nullptr) {
+    // DXGI frame statistics are unavailable, so latency falls back to local QPC timing only.
     collector.recordPresentStats(0, 0);
     return;
   }
@@ -144,6 +145,7 @@ void RecordPresentStatsFromSwapChain(IDXGISwapChain* swap_chain, FrameMetricsCol
     return;
   }
 
+  // Some swap effects or drivers do not expose DXGI frame statistics; keep latency_mode=qpc_only.
   collector.recordPresentStats(0, 0);
 }
 

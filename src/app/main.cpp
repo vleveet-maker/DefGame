@@ -17,6 +17,9 @@ void print_usage() {
 
 std::optional<RuntimeConfig> parse_args(int argc, char** argv) {
   RuntimeConfig config;
+#if defined(_DEBUG)
+  config.metrics_overlay_enabled = true;
+#endif
 
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg{argv[i]};

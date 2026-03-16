@@ -19,6 +19,7 @@ class Presenter;
 
 namespace telemetry {
 class FrameMetricsCollector;
+class MetricsOverlay;
 }
 
 struct RuntimeConfig {
@@ -52,7 +53,9 @@ private:
   std::unique_ptr<capture::ICaptureBackend> capture_backend_;
   std::unique_ptr<presentation::Presenter> presenter_;
   std::unique_ptr<telemetry::FrameMetricsCollector> frame_metrics_;
+  std::unique_ptr<telemetry::MetricsOverlay> metrics_overlay_;
   std::string active_backend_label_{"unknown"};
+  std::string active_latency_mode_{};
 };
 
 }  // namespace defgame::runtime

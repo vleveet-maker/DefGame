@@ -13,6 +13,7 @@ add_executable(defgame_app
   src/app/main.cpp
   src/capture/capture_backend.cpp
   src/presentation/presenter.cpp
+  src/telemetry/metrics_overlay.cpp
   src/telemetry/frame_metrics.cpp
   src/runtime/runtime_app.cpp
 )
@@ -30,3 +31,16 @@ target_compile_definitions(smoke_runtime_boot PRIVATE WIN32_LEAN_AND_MEAN NOMINM
 
 add_test(NAME smoke_runtime_boot COMMAND smoke_runtime_boot)
 set_tests_properties(smoke_runtime_boot PROPERTIES LABELS "smoke;phase1")
+
+add_executable(defgame_benchmark
+  src/tools/benchmark_cli.cpp
+  src/capture/capture_backend.cpp
+  src/presentation/presenter.cpp
+  src/telemetry/frame_metrics.cpp
+  src/telemetry/metrics_overlay.cpp
+  src/runtime/runtime_app.cpp
+)
+
+target_include_directories(defgame_benchmark PRIVATE src)
+target_compile_definitions(defgame_benchmark PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+target_link_libraries(defgame_benchmark PRIVATE d3d11 dxgi windowsapp)
