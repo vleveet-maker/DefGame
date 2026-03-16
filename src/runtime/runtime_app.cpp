@@ -2,6 +2,7 @@
 
 #include "capture/capture_backend.h"
 #include "presentation/presenter.h"
+#include "telemetry/frame_metrics.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -67,10 +68,12 @@ int RuntimeApp::run() {
     log("presenter_init_failed");
     return EXIT_FAILURE;
   }
+  frame_metrics_ = std::make_unique<telemetry::FrameMetricsCollector>(120);
 
   log("runtime_ready");
 
   std::uint64_t presented_frames = 0;
+  std::uint64_t frame_id = 0;
   auto start = std::chrono::steady_clock::now();
   while (true) {
     MSG message{};
@@ -89,6 +92,7 @@ int RuntimeApp::run() {
       break;
     }
 
+    frame_metrics_->recordCaptureStart(frame_id);
     capture::FramePacket frame;
     if (!capture_backend_->tryAcquireFrame(frame, 16)) {
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -96,7 +100,10 @@ int RuntimeApp::run() {
     }
 
     if (presenter_->presentFrame(frame.texture.Get(), frame.width, frame.height)) {
+      frame_metrics_->recordPresentSubmit(frame_id);
+      telemetry::RecordPresentStatsFromSwapChain(presenter_->swap_chain(), *frame_metrics_);
       ++presented_frames;
+      ++frame_id;
     }
   }
 
@@ -230,6 +237,7 @@ bool RuntimeApp::initialize_backend() {
       return false;
     }
     capture_backend_ = std::move(backend);
+    active_backend_label_ = capture::ToString(kind);
     log(std::string("backend_selected=") + capture::ToString(kind));
     log(std::string("backend_reason=") + reason);
     return true;

@@ -17,6 +17,10 @@ namespace presentation {
 class Presenter;
 }
 
+namespace telemetry {
+class FrameMetricsCollector;
+}
+
 struct RuntimeConfig {
   std::string source{"desktop"};
   std::string backend{"auto"};
@@ -47,6 +51,8 @@ private:
   Microsoft::WRL::ComPtr<ID3D11DeviceContext> device_context_;
   std::unique_ptr<capture::ICaptureBackend> capture_backend_;
   std::unique_ptr<presentation::Presenter> presenter_;
+  std::unique_ptr<telemetry::FrameMetricsCollector> frame_metrics_;
+  std::string active_backend_label_{"unknown"};
 };
 
 }  // namespace defgame::runtime

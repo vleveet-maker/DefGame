@@ -45,6 +45,10 @@ bool Presenter::presentFrame(ID3D11Texture2D* source_texture, std::uint32_t widt
   return SUCCEEDED(swap_chain_->Present(0, 0));
 }
 
+IDXGISwapChain* Presenter::swap_chain() const {
+  return swap_chain_.Get();
+}
+
 void Presenter::shutdown() {
   swap_chain_.Reset();
   device_context_.Reset();

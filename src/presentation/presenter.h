@@ -15,6 +15,7 @@ public:
 
   [[nodiscard]] bool initialize(ID3D11Device* device, HWND window_handle, std::uint32_t width, std::uint32_t height);
   [[nodiscard]] bool presentFrame(ID3D11Texture2D* source_texture, std::uint32_t width, std::uint32_t height);
+  [[nodiscard]] IDXGISwapChain* swap_chain() const;
   void shutdown();
 
 private:
