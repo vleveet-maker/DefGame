@@ -32,6 +32,10 @@ bool contains_backend_selected(const std::string& output) {
   return output.find("backend_selected=") != std::string::npos;
 }
 
+bool contains_present_loop_frames(const std::string& output) {
+  return output.find("present_loop_frames=") != std::string::npos;
+}
+
 }  // namespace
 
 int main() {
@@ -106,6 +110,11 @@ int main() {
 
   if (!contains_backend_selected(output)) {
     std::cerr << "Missing backend_selected marker.\nOutput:\n" << output << '\n';
+    return EXIT_FAILURE;
+  }
+
+  if (!contains_present_loop_frames(output)) {
+    std::cerr << "Missing present_loop_frames marker.\nOutput:\n" << output << '\n';
     return EXIT_FAILURE;
   }
 

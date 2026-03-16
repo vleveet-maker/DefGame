@@ -1,22 +1,37 @@
 #include "runtime/runtime_app.h"
 
 #include "capture/capture_backend.h"
+#include "presentation/presenter.h"
 
 #include <chrono>
 #include <cstdlib>
-#include <iostream>
 #include <iostream>
 #include <string>
 #include <thread>
 
 #include <windows.h>
-#include <d3d11.h>
 
 namespace defgame::runtime {
 
 namespace {
 
 using capture::CaptureBackendKind;
+
+constexpr const char* kWindowClassName = "DefGameBaselineWindowClass";
+constexpr const char* kWindowTitle = "DefGame Baseline Output";
+
+LRESULT CALLBACK baseline_wnd_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+    case WM_CLOSE:
+      DestroyWindow(hwnd);
+      return 0;
+    case WM_DESTROY:
+      PostQuitMessage(0);
+      return 0;
+    default:
+      return DefWindowProcA(hwnd, message, wparam, lparam);
+  }
+}
 
 CaptureBackendKind parse_backend_kind(const std::string& backend) {
   if (backend == "wgc") {
@@ -47,8 +62,45 @@ int RuntimeApp::run() {
     return EXIT_FAILURE;
   }
 
+  presenter_ = std::make_unique<presentation::Presenter>();
+  if (!presenter_->initialize(device_.Get(), window_handle_, 1280, 720)) {
+    log("presenter_init_failed");
+    return EXIT_FAILURE;
+  }
+
   log("runtime_ready");
-  std::this_thread::sleep_for(std::chrono::milliseconds(config_.duration_ms));
+
+  std::uint64_t presented_frames = 0;
+  auto start = std::chrono::steady_clock::now();
+  while (true) {
+    MSG message{};
+    while (PeekMessageA(&message, nullptr, 0, 0, PM_REMOVE)) {
+      if (message.message == WM_QUIT) {
+        log("present_loop_frames=" + std::to_string(presented_frames));
+        return EXIT_SUCCESS;
+      }
+      TranslateMessage(&message);
+      DispatchMessageA(&message);
+    }
+
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::steady_clock::now() - start);
+    if (elapsed.count() >= config_.duration_ms) {
+      break;
+    }
+
+    capture::FramePacket frame;
+    if (!capture_backend_->tryAcquireFrame(frame, 16)) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      continue;
+    }
+
+    if (presenter_->presentFrame(frame.texture.Get(), frame.width, frame.height)) {
+      ++presented_frames;
+    }
+  }
+
+  log("present_loop_frames=" + std::to_string(presented_frames));
   return EXIT_SUCCESS;
 }
 
@@ -123,7 +175,36 @@ bool RuntimeApp::create_device() {
 }
 
 bool RuntimeApp::create_window() {
-  window_handle_ = GetConsoleWindow();
+  HINSTANCE instance = GetModuleHandleA(nullptr);
+
+  WNDCLASSA window_class{};
+  window_class.lpfnWndProc = baseline_wnd_proc;
+  window_class.hInstance = instance;
+  window_class.lpszClassName = kWindowClassName;
+  window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
+
+  RegisterClassA(&window_class);
+  window_handle_ = CreateWindowExA(
+    0,
+    kWindowClassName,
+    kWindowTitle,
+    WS_OVERLAPPEDWINDOW,
+    CW_USEDEFAULT,
+    CW_USEDEFAULT,
+    1280,
+    720,
+    nullptr,
+    nullptr,
+    instance,
+    nullptr);
+
+  if (window_handle_ == nullptr) {
+    log("window_create_failed");
+    return false;
+  }
+
+  ShowWindow(window_handle_, SW_SHOWNA);
+  UpdateWindow(window_handle_);
   log("window_created");
   return true;
 }

@@ -12,6 +12,7 @@ enable_testing()
 add_executable(defgame_app
   src/app/main.cpp
   src/capture/capture_backend.cpp
+  src/presentation/presenter.cpp
   src/runtime/runtime_app.cpp
 )
 

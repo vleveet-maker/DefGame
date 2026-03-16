@@ -13,6 +13,10 @@ namespace capture {
 class ICaptureBackend;
 }
 
+namespace presentation {
+class Presenter;
+}
+
 struct RuntimeConfig {
   std::string source{"desktop"};
   std::string backend{"auto"};
@@ -42,6 +46,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D11Device> device_;
   Microsoft::WRL::ComPtr<ID3D11DeviceContext> device_context_;
   std::unique_ptr<capture::ICaptureBackend> capture_backend_;
+  std::unique_ptr<presentation::Presenter> presenter_;
 };
 
 }  // namespace defgame::runtime
