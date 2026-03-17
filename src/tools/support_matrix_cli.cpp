@@ -228,7 +228,7 @@ int wmain(int argc, wchar_t** argv) {
   }
 
   stream << "# DefGame Compatibility Matrix\n\n";
-  stream << "Generated from `config/games.ini` and `config/compatibility_profiles.ini`.\n\n";
+  stream << "Generated from enabled entries in `config/games.ini` and matching profiles in `config/compatibility_profiles.ini`.\n\n";
   stream << "| Game | Support Tier | Validation Lane | Preferred Pipeline | Preferred Profile | Wrapper Hint | Current Status |\n";
   stream << "|------|--------------|-----------------|--------------------|-------------------|--------------|----------------|\n";
 

@@ -9,6 +9,7 @@ namespace defgame::config {
 struct ConfiguredGame {
   std::wstring id;
   std::wstring display_name;
+  bool enabled{true};
   std::wstring exe_path;
   std::wstring working_dir;
   std::wstring launch_args;

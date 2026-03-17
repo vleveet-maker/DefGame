@@ -1,12 +1,9 @@
 # DefGame Compatibility Matrix
 
-Generated from `config/games.ini` and `config/compatibility_profiles.ini`.
+Generated from enabled entries in `config/games.ini` and matching profiles in `config/compatibility_profiles.ini`.
 
 | Game | Support Tier | Validation Lane | Preferred Pipeline | Preferred Profile | Wrapper Hint | Current Status |
 |------|--------------|-----------------|--------------------|-------------------|--------------|----------------|
-| TimeShift | diagnostic-only | rtx-acceptance | bypass | safe | none | RTX validation pending |
-| Icewind Dale II | functional-candidate | ultra9-functional | ai | safe | cnc-ddraw | manual validation pending |
-| Might and Magic VII | functional-candidate | ultra9-functional | ai | safe | dgvoodoo2 | manual validation pending |
 | Heroes IV | functional-candidate | ultra9-functional | ai | safe | dgvoodoo2 | validated locally |
 
 ## Notes

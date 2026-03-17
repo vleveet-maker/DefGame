@@ -13,17 +13,20 @@ Complete these items before `COMP-01` can be marked as truly verified on the cur
 - Evidence files:
   - `D:\DefGame\build\reports\compat\heroes-iv.json`
   - `D:\DefGame\build\reports\compat\heroes-iv-session.json`
-- Remaining MVP titles still needed for honest closure: `Icewind Dale II`, `Might and Magic VII`
+- Current local validation lane is intentionally narrowed to `Heroes IV`
+- `Icewind Dale II`, `Might and Magic VII`, and `TimeShift` are temporarily parked with `enabled=false` in `D:\DefGame\config\games.ini`
+- Re-enable the parked titles only after the `Heroes IV` path is tuned enough to move on
 
 ## Local Installs
 
-- [ ] **Install the slow-target games on the current Ultra9 machine**
-  - Required titles: `Icewind Dale II`, `Might and Magic VII`, `Heroes IV`
+- [x] **Choose the current active local target**
+  - Active title: `Heroes IV`
+  - Parked for later: `Icewind Dale II`, `Might and Magic VII`
   - Optional diagnostic title: `TimeShift`
 
-- [ ] **Point DefGame at the real binaries**
-  - Edit `D:\DefGame\config\games.ini`
-  - Fill `exe_path=` and `working_dir=` for each installed title
+- [x] **Point DefGame at the active real binary**
+  - `D:\DefGame\config\games.ini` now contains the real `Heroes IV` binary
+  - Keep parked titles disabled until the local `Heroes IV` lane is finished
 
 - [ ] **Keep wrapper fallbacks available**
   - Recommended local tools: `dgVoodoo2`, `cnc-ddraw`
@@ -31,25 +34,22 @@ Complete these items before `COMP-01` can be marked as truly verified on the cur
 
 ## Verification
 
-After the games are installed, run these commands from `D:\DefGame`:
+For the current single-game focus, run this command from `D:\DefGame`:
 
 ```powershell
-D:\DefGame\build\Debug\defgame_compat_probe.exe --game-id icewind-dale-ii --report-json D:\DefGame\build\reports\compat\icewind-dale-ii.json
-D:\DefGame\build\Debug\defgame_compat_probe.exe --game-id might-and-magic-vii --report-json D:\DefGame\build\reports\compat\might-and-magic-vii.json
 D:\DefGame\build\Debug\defgame_compat_probe.exe --game-id heroes-iv --report-json D:\DefGame\build\reports\compat\heroes-iv.json
-D:\DefGame\build\Debug\defgame_compat_probe.exe --game-id timeshift --report-json D:\DefGame\build\reports\compat\timeshift.json
 D:\DefGame\build\Debug\defgame_support_matrix.exe --games-config D:\DefGame\config\games.ini --compat-config D:\DefGame\config\compatibility_profiles.ini --report-dir D:\DefGame\build\reports\compat --output D:\DefGame\docs\COMPATIBILITY.md
 ```
 
 Expected results:
-- The three slow titles produce reports with `session_started=true`
-- `docs/COMPATIBILITY.md` can move slow titles from `manual validation pending` to `validated locally`
-- `TimeShift` stays `diagnostic-only` / `RTX validation pending` until the future 4080M validation
+- `Heroes IV` produces a report with `session_started=true`
+- `docs/COMPATIBILITY.md` shows only active titles from `config/games.ini`
+- `Heroes IV` remains `validated locally` while the other titles stay parked
 
 Current status:
 - `Heroes IV` already returns `session_started=true` and appears as `validated locally`
-- `Icewind Dale II` and `Might and Magic VII` are still pending local install and probe
+- `Icewind Dale II`, `Might and Magic VII`, and `TimeShift` are intentionally parked for now
 
 ---
 
-**Once all items complete:** Mark status as `Complete` at the top of this file.
+**Once the single-game lane is complete:** either move on to the parked titles or explicitly split the broader compatibility requirement into a later phase before marking this file `Complete`.

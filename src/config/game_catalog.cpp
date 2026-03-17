@@ -81,6 +81,8 @@ std::vector<ConfiguredGame> LoadGameCatalog(std::wstring_view ini_path_view) {
     ConfiguredGame game;
     game.id = read_ini_value(section, L"id", ini_path);
     game.display_name = read_ini_value(section, L"display_name", ini_path);
+    const auto enabled_value = read_ini_value(section, L"enabled", ini_path);
+    game.enabled = enabled_value.empty() ? true : parse_bool(enabled_value);
     game.exe_path = read_ini_value(section, L"exe_path", ini_path);
     game.working_dir = read_ini_value(section, L"working_dir", ini_path);
     game.launch_args = read_ini_value(section, L"launch_args", ini_path);
@@ -103,6 +105,10 @@ std::vector<ConfiguredGame> LoadGameCatalog(std::wstring_view ini_path_view) {
     }
     if (game.rtx_profile.empty()) {
       game.rtx_profile = game.default_profile;
+    }
+
+    if (!game.enabled) {
+      continue;
     }
     games.push_back(std::move(game));
   }

@@ -102,8 +102,9 @@ int main() {
   const auto exe_dir = current_directory();
   const auto generator_path = exe_dir / "defgame_support_matrix.exe";
   const auto output_path = exe_dir / ("phase5-support-matrix-" + std::to_string(GetCurrentProcessId()) + ".md");
-  const auto games_config = exe_dir.parent_path().parent_path() / "config" / "games.ini";
-  const auto compatibility_config = exe_dir.parent_path().parent_path() / "config" / "compatibility_profiles.ini";
+  const auto fixture_root = exe_dir.parent_path().parent_path() / "tests" / "fixtures";
+  const auto games_config = fixture_root / "support_matrix_games.ini";
+  const auto compatibility_config = fixture_root / "support_matrix_compatibility.ini";
 
   std::filesystem::remove(output_path);
 
@@ -121,13 +122,11 @@ int main() {
 
   const std::string markdown = read_file(output_path);
   if (!contains_marker(markdown, "| Game | Support Tier | Validation Lane | Preferred Pipeline | Preferred Profile | Wrapper Hint | Current Status |") ||
-      !contains_marker(markdown, "TimeShift") ||
-      !contains_marker(markdown, "Icewind Dale II") ||
-      !contains_marker(markdown, "Might and Magic VII") ||
-      !contains_marker(markdown, "Heroes IV") ||
-      !contains_marker(markdown, "diagnostic-only") ||
-      !contains_marker(markdown, "functional-candidate") ||
-      !contains_marker(markdown, "RTX validation pending")) {
+      !contains_marker(markdown, "enabled entries in `config/games.ini`") ||
+      !contains_marker(markdown, "Fake Active") ||
+      !contains_marker(markdown, "supported-functional") ||
+      !contains_marker(markdown, "manual validation pending") ||
+      contains_marker(markdown, "Parked Title")) {
     std::cerr << "Support matrix output is missing required markers.\nMarkdown:\n" << markdown << '\n';
     return EXIT_FAILURE;
   }
