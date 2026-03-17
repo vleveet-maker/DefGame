@@ -115,6 +115,7 @@ add_executable(defgame_launcher
   src/launcher/main.cpp
   src/launcher/launcher_window.cpp
   src/adaptive/profile_resolver.cpp
+  src/compatibility/compatibility_catalog.cpp
   src/config/game_catalog.cpp
   src/gpu/adapter_catalog.cpp
   src/session/session_request.cpp
@@ -198,3 +199,29 @@ add_dependencies(smoke_adaptive_session_policy defgame_launcher defgame_benchmar
 
 add_test(NAME smoke_adaptive_session_policy COMMAND smoke_adaptive_session_policy)
 set_tests_properties(smoke_adaptive_session_policy PROPERTIES LABELS "smoke;phase4")
+
+add_executable(defgame_compat_probe
+  src/tools/compatibility_probe.cpp
+  src/adaptive/profile_resolver.cpp
+  src/compatibility/compatibility_catalog.cpp
+  src/config/game_catalog.cpp
+  src/gpu/adapter_catalog.cpp
+  src/session/session_request.cpp
+  src/session/session_orchestrator.cpp
+)
+
+target_include_directories(defgame_compat_probe PRIVATE src)
+target_compile_definitions(defgame_compat_probe PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+target_link_libraries(defgame_compat_probe PRIVATE dxgi windowsapp)
+add_dependencies(defgame_compat_probe defgame_app)
+
+add_executable(smoke_compatibility_probe
+  tests/smoke/compatibility_probe_smoke.cpp
+)
+
+target_include_directories(smoke_compatibility_probe PRIVATE src)
+target_compile_definitions(smoke_compatibility_probe PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+add_dependencies(smoke_compatibility_probe defgame_compat_probe defgame_app fake_game_fixture)
+
+add_test(NAME smoke_compatibility_probe COMMAND smoke_compatibility_probe)
+set_tests_properties(smoke_compatibility_probe PROPERTIES LABELS "smoke;phase5")
