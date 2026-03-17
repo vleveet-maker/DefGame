@@ -18,6 +18,7 @@ class Presenter;
 }
 
 namespace telemetry {
+struct FrameMetricsSnapshot;
 class FrameMetricsCollector;
 class MetricsOverlay;
 }
@@ -39,6 +40,14 @@ struct RuntimeConfig {
   std::string game_id{};
   std::string profile_tier{};
   std::string style_prompt{};
+  std::string execution_lane{};
+  std::string game_pace_class{};
+  std::string override_mode{"auto"};
+  std::string adaptive_reason{};
+  std::string adaptive_source{"manual"};
+  bool allow_runtime_downgrade{false};
+  double adaptive_target_min_fps{0.0};
+  double adaptive_max_latency_ms{0.0};
   std::wstring session_file_path{};
   std::string pipeline_mode{"baseline"};
   std::string provider{"auto"};
@@ -56,6 +65,9 @@ private:
   [[nodiscard]] bool create_device();
   [[nodiscard]] bool create_window();
   [[nodiscard]] bool initialize_backend();
+  [[nodiscard]] bool initialize_ai_pipeline();
+  [[nodiscard]] bool applyAdaptiveDowngrade();
+  void maybeApplyAdaptiveTelemetry(const telemetry::FrameMetricsSnapshot& snapshot);
   void log(const std::string& message) const;
 
   RuntimeConfig config_;
@@ -69,6 +81,8 @@ private:
   std::unique_ptr<inference::AiPipeline> ai_pipeline_;
   std::string active_backend_label_{"unknown"};
   std::string active_latency_mode_{};
+  std::string adaptive_runtime_event_{"none"};
+  bool adaptive_adjustment_applied_{false};
 };
 
 }  // namespace defgame::runtime

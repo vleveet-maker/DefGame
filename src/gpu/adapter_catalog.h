@@ -15,6 +15,9 @@ struct GpuAdapterEntry {
   std::uint64_t dedicated_video_memory_mb{0};
   std::uint32_t preference_rank{0};
   std::wstring quality_tier;
+  std::wstring execution_lane;
+  bool is_integrated{false};
+  bool supports_rtx_path{false};
   LUID adapter_luid{};
 };
 

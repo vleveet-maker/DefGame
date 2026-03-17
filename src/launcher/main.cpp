@@ -16,10 +16,12 @@ namespace {
 
 struct LauncherOptions {
   std::filesystem::path catalog_file;
+  std::filesystem::path adaptive_rules_file;
   std::filesystem::path smoke_dump_state;
   std::wstring auto_start_game_id;
   int adapter_index{0};
   bool adapter_index_explicit{false};
+  std::wstring override_mode{L"auto"};
   std::wstring style_prompt;
   std::filesystem::path session_report;
 };
@@ -42,6 +44,15 @@ std::filesystem::path default_catalog_path() {
 
 std::filesystem::path default_runtime_path() {
   return module_directory() / "defgame_app.exe";
+}
+
+std::filesystem::path default_adaptive_rules_path() {
+  const auto exe_dir = module_directory();
+  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "adaptive_rules.ini";
+  if (std::filesystem::exists(candidate)) {
+    return candidate;
+  }
+  return std::filesystem::current_path() / "config" / "adaptive_rules.ini";
 }
 
 std::filesystem::path default_session_report_path() {
@@ -108,6 +119,13 @@ bool write_smoke_dump(
          << "  \"adapter_count\": " << state.adapter_count << ",\n"
          << "  \"selected_game_id\": \"" << escape_json(to_utf8(state.selected_game_id)) << "\",\n"
          << "  \"selected_quality_tier\": \"" << escape_json(to_utf8(state.selected_quality_tier)) << "\",\n"
+         << "  \"selected_execution_lane\": \"" << escape_json(to_utf8(state.selected_execution_lane)) << "\",\n"
+         << "  \"selected_pace_class\": \"" << escape_json(to_utf8(state.selected_pace_class)) << "\",\n"
+         << "  \"override_mode\": \"" << escape_json(to_utf8(state.override_mode)) << "\",\n"
+         << "  \"effective_pipeline_mode\": \"" << escape_json(to_utf8(state.effective_pipeline_mode)) << "\",\n"
+         << "  \"effective_provider\": \"" << escape_json(to_utf8(state.effective_provider)) << "\",\n"
+         << "  \"effective_profile_tier\": \"" << escape_json(to_utf8(state.effective_profile_tier)) << "\",\n"
+         << "  \"adaptive_reason\": \"" << escape_json(to_utf8(state.adaptive_reason)) << "\",\n"
          << "  \"prompt_allows_free_text\": " << (state.prompt_allows_free_text ? "true" : "false") << ",\n"
          << "  \"start_enabled\": " << (state.start_enabled ? "true" : "false") << "\n"
          << "}\n";
@@ -116,13 +134,15 @@ bool write_smoke_dump(
 
 void print_usage() {
   std::wcerr << L"Usage: defgame_launcher [--catalog-file <path>] [--smoke-dump-state <path>] "
-                L"[--auto-start <game-id>] [--adapter-index <n>] [--style-prompt <text>] "
+                L"[--adaptive-rules <path>] [--auto-start <game-id>] [--adapter-index <n>] "
+                L"[--override-mode auto|prefer-speed|prefer-quality] [--style-prompt <text>] "
                 L"[--session-report <path>]\n";
 }
 
 std::optional<LauncherOptions> parse_args(int argc, wchar_t** argv) {
   LauncherOptions options;
   options.catalog_file = default_catalog_path();
+  options.adaptive_rules_file = default_adaptive_rules_path();
 
   for (int index = 1; index < argc; ++index) {
     const std::wstring_view arg(argv[index]);
@@ -142,6 +162,12 @@ std::optional<LauncherOptions> parse_args(int argc, wchar_t** argv) {
         return std::nullopt;
       }
       options.catalog_file = std::filesystem::path(*value);
+    } else if (arg == L"--adaptive-rules") {
+      const auto value = require_value(L"--adaptive-rules");
+      if (!value) {
+        return std::nullopt;
+      }
+      options.adaptive_rules_file = std::filesystem::path(*value);
     } else if (arg == L"--smoke-dump-state") {
       const auto value = require_value(L"--smoke-dump-state");
       if (!value) {
@@ -161,6 +187,12 @@ std::optional<LauncherOptions> parse_args(int argc, wchar_t** argv) {
       }
       options.adapter_index = std::stoi(std::wstring(*value));
       options.adapter_index_explicit = true;
+    } else if (arg == L"--override-mode") {
+      const auto value = require_value(L"--override-mode");
+      if (!value) {
+        return std::nullopt;
+      }
+      options.override_mode = std::wstring(*value);
     } else if (arg == L"--style-prompt") {
       const auto value = require_value(L"--style-prompt");
       if (!value) {
@@ -195,6 +227,7 @@ int wmain(int argc, wchar_t** argv) {
   auto adapters = defgame::gpu::LoadGpuAdapterEntries();
 
   defgame::launcher::LauncherWindow window(std::move(games), std::move(adapters));
+  window.setAdaptiveRulesPath(options->adaptive_rules_file);
   const bool show_window = options->smoke_dump_state.empty() && options->auto_start_game_id.empty();
   if (!window.initialize(GetModuleHandleW(nullptr), show_window)) {
     std::wcerr << L"Failed to initialize launcher window.\n";
@@ -220,6 +253,10 @@ int wmain(int argc, wchar_t** argv) {
     }
     if (options->adapter_index_explicit && !window.selectAdapterByIndex(options->adapter_index)) {
       std::wcerr << L"Unable to select adapter index: " << options->adapter_index << L'\n';
+      return EXIT_FAILURE;
+    }
+    if (!window.selectOverrideMode(options->override_mode)) {
+      std::wcerr << L"Unable to select override mode: " << options->override_mode << L'\n';
       return EXIT_FAILURE;
     }
     if (!options->style_prompt.empty()) {

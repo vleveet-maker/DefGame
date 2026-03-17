@@ -64,7 +64,11 @@ void print_usage() {
   std::wcerr << L"Usage: defgame_app --source test-window|desktop --backend auto|wgc|dxgi "
                 L"--duration-ms <int> [--metrics-overlay on|off] [--session-file <path>] "
                 L"[--game-id <id>] [--profile-tier <tier>] [--style-prompt <text>] "
-                L"[--pipeline baseline|ai|bypass] [--provider auto|tensorrt|cpu] "
+                L"[--pipeline baseline|ai|bypass] [--provider auto|tensorrt|cpu|bypass] "
+                L"[--execution-lane <lane>] [--game-pace <pace>] [--override-mode <mode>] "
+                L"[--adaptive-reason <text>] [--adaptive-source <text>] "
+                L"[--allow-runtime-downgrade on|off] [--target-min-fps <value>] "
+                L"[--max-latency-ms <value>] "
                 L"[--inference-config <path>]\n";
 }
 
@@ -134,6 +138,54 @@ std::optional<RuntimeConfig> parse_args(int argc, wchar_t** argv) {
         return std::nullopt;
       }
       config.style_prompt = to_utf8(*value);
+    } else if (arg == L"--execution-lane") {
+      auto value = require_value(L"--execution-lane");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.execution_lane = to_utf8(*value);
+    } else if (arg == L"--game-pace") {
+      auto value = require_value(L"--game-pace");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.game_pace_class = to_utf8(*value);
+    } else if (arg == L"--override-mode") {
+      auto value = require_value(L"--override-mode");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.override_mode = to_utf8(*value);
+    } else if (arg == L"--adaptive-reason") {
+      auto value = require_value(L"--adaptive-reason");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.adaptive_reason = to_utf8(*value);
+    } else if (arg == L"--adaptive-source") {
+      auto value = require_value(L"--adaptive-source");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.adaptive_source = to_utf8(*value);
+    } else if (arg == L"--allow-runtime-downgrade") {
+      auto value = require_value(L"--allow-runtime-downgrade");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.allow_runtime_downgrade = (*value == L"on");
+    } else if (arg == L"--target-min-fps") {
+      auto value = require_value(L"--target-min-fps");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.adaptive_target_min_fps = std::stod(std::wstring{*value});
+    } else if (arg == L"--max-latency-ms") {
+      auto value = require_value(L"--max-latency-ms");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.adaptive_max_latency_ms = std::stod(std::wstring{*value});
     } else if (arg == L"--pipeline") {
       auto value = require_value(L"--pipeline");
       if (!value) {

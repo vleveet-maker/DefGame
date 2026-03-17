@@ -16,6 +16,11 @@ struct SessionLaunchResult {
   std::wstring session_file;
   std::wstring launched_game_id;
   std::wstring launched_quality_tier;
+  std::wstring effective_pipeline_mode;
+  std::wstring effective_provider;
+  std::wstring effective_profile_tier;
+  std::wstring override_mode;
+  std::wstring adaptive_reason;
   std::wstring style_prompt;
 };
 

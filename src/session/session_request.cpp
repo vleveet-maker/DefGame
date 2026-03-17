@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <string>
 
 #include <windows.h>
@@ -86,6 +87,7 @@ bool WriteActiveSessionJson(const SessionLaunchRequest& request, std::wstring_vi
     return false;
   }
 
+  stream << std::fixed << std::setprecision(2);
   stream << "{\n"
          << "  \"game_id\": \"" << escape_json(to_utf8(request.game_id)) << "\",\n"
          << "  \"game_title\": \"" << escape_json(to_utf8(request.game_title)) << "\",\n"
@@ -94,6 +96,17 @@ bool WriteActiveSessionJson(const SessionLaunchRequest& request, std::wstring_vi
          << "  \"launch_args\": \"" << escape_json(to_utf8(request.launch_args)) << "\",\n"
          << "  \"gpu_display_name\": \"" << escape_json(to_utf8(request.gpu_display_name)) << "\",\n"
          << "  \"gpu_quality_tier\": \"" << escape_json(to_utf8(request.gpu_quality_tier)) << "\",\n"
+         << "  \"gpu_execution_lane\": \"" << escape_json(to_utf8(request.gpu_execution_lane)) << "\",\n"
+         << "  \"game_pace_class\": \"" << escape_json(to_utf8(request.game_pace_class)) << "\",\n"
+         << "  \"override_mode\": \"" << escape_json(to_utf8(request.override_mode)) << "\",\n"
+         << "  \"effective_pipeline_mode\": \"" << escape_json(to_utf8(request.effective_pipeline_mode)) << "\",\n"
+         << "  \"effective_provider\": \"" << escape_json(to_utf8(request.effective_provider)) << "\",\n"
+         << "  \"effective_profile_tier\": \"" << escape_json(to_utf8(request.effective_profile_tier)) << "\",\n"
+         << "  \"adaptive_reason\": \"" << escape_json(to_utf8(request.adaptive_reason)) << "\",\n"
+         << "  \"adaptive_source\": \"" << escape_json(to_utf8(request.adaptive_source)) << "\",\n"
+         << "  \"allow_runtime_downgrade\": " << (request.allow_runtime_downgrade ? "true" : "false") << ",\n"
+         << "  \"adaptive_target_min_fps\": " << request.adaptive_target_min_fps << ",\n"
+         << "  \"adaptive_max_latency_ms\": " << request.adaptive_max_latency_ms << ",\n"
          << "  \"style_prompt\": \"" << escape_json(to_utf8(request.style_prompt)) << "\",\n"
          << "  \"capture_source\": \"" << escape_json(to_utf8(request.capture_source)) << "\",\n"
          << "  \"backend\": \"" << escape_json(to_utf8(request.backend)) << "\"\n"

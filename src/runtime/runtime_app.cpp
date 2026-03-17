@@ -6,7 +6,9 @@
 #include "telemetry/frame_metrics.h"
 #include "telemetry/metrics_overlay.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -26,6 +28,27 @@ using capture::CaptureBackendKind;
 
 constexpr const char* kWindowClassName = "DefGameBaselineWindowClass";
 constexpr const char* kWindowTitle = "DefGame Baseline Output";
+
+std::string normalize_ascii(std::string value) {
+  std::transform(value.begin(), value.end(), value.begin(), [](unsigned char character) {
+    return static_cast<char>(std::tolower(character));
+  });
+  return value;
+}
+
+std::string next_lighter_profile(std::string_view profile_tier) {
+  const auto normalized = normalize_ascii(std::string(profile_tier));
+  if (normalized == "ultra") {
+    return "high";
+  }
+  if (normalized == "high") {
+    return "balanced";
+  }
+  if (normalized == "balanced") {
+    return "safe";
+  }
+  return normalized.empty() ? "safe" : normalized;
+}
 
 std::string to_utf8(std::wstring_view value) {
   if (value.empty()) {
@@ -85,8 +108,9 @@ void write_report_json(
   const std::string& report_json_path,
   const telemetry::FrameMetricsSnapshot& snapshot,
   const std::string& backend,
-  const std::string& source,
-  const inference::PipelineState& pipeline_state) {
+  const RuntimeConfig& config,
+  const inference::PipelineState& pipeline_state,
+  std::string_view adaptive_runtime_event) {
   if (report_json_path.empty()) {
     return;
   }
@@ -104,13 +128,22 @@ void write_report_json(
          << "  \"frame_ms_p95\": " << snapshot.frame_ms_p95 << ",\n"
          << "  \"latency_ms_avg\": " << snapshot.latency_ms_avg << ",\n"
          << "  \"backend\": \"" << backend << "\",\n"
-         << "  \"source\": \"" << source << "\",\n"
+         << "  \"source\": \"" << config.source << "\",\n"
          << "  \"frame_count\": " << snapshot.frame_count << ",\n"
          << "  \"pipeline_mode\": \"" << pipeline_state.requested_mode << "\",\n"
          << "  \"provider\": \"" << pipeline_state.active_provider << "\",\n"
          << "  \"model_id\": \"" << pipeline_state.model_id << "\",\n"
          << "  \"fallback_reason\": \"" << pipeline_state.fallback_reason << "\",\n"
-         << "  \"ai_active\": " << (pipeline_state.ai_active ? "true" : "false") << "\n"
+         << "  \"ai_active\": " << (pipeline_state.ai_active ? "true" : "false") << ",\n"
+         << "  \"profile_tier\": \"" << config.profile_tier << "\",\n"
+         << "  \"execution_lane\": \"" << config.execution_lane << "\",\n"
+         << "  \"game_pace_class\": \"" << config.game_pace_class << "\",\n"
+         << "  \"override_mode\": \"" << config.override_mode << "\",\n"
+         << "  \"adaptive_reason\": \"" << config.adaptive_reason << "\",\n"
+         << "  \"adaptive_source\": \"" << config.adaptive_source << "\",\n"
+         << "  \"adaptive_target_min_fps\": " << config.adaptive_target_min_fps << ",\n"
+         << "  \"adaptive_max_latency_ms\": " << config.adaptive_max_latency_ms << ",\n"
+         << "  \"adaptive_runtime_event\": \"" << adaptive_runtime_event << "\"\n"
          << "}\n";
 }
 
@@ -140,19 +173,19 @@ int RuntimeApp::run() {
   }
   frame_metrics_ = std::make_unique<telemetry::FrameMetricsCollector>(120);
   metrics_overlay_ = std::make_unique<telemetry::MetricsOverlay>(L"DefGame Baseline Output");
-  ai_pipeline_ = std::make_unique<inference::AiPipeline>(
-    config_,
-    device_.Get(),
-    device_context_.Get(),
-    [this](const std::string& message) { log(message); });
-  if (!ai_pipeline_->initialize()) {
-    log("ai_pipeline_init_failed");
+  if (!initialize_ai_pipeline()) {
     return EXIT_FAILURE;
   }
 
   log("session_file=" + to_utf8(config_.session_file_path));
   log("session_game_id=" + config_.game_id);
   log("session_profile_tier=" + config_.profile_tier);
+  log("execution_lane=" + config_.execution_lane);
+  log("game_pace_class=" + config_.game_pace_class);
+  log("override_mode=" + config_.override_mode);
+  log("adaptive_reason=" + config_.adaptive_reason);
+  log("adaptive_source=" + config_.adaptive_source);
+  log(std::string("allow_runtime_downgrade=") + (config_.allow_runtime_downgrade ? "true" : "false"));
   log("pipeline_mode=" + ai_pipeline_->state().requested_mode);
   log("active_provider=" + ai_pipeline_->state().active_provider);
   log("model_id=" + ai_pipeline_->state().model_id);
@@ -205,6 +238,7 @@ int RuntimeApp::run() {
           active_latency_mode_ = snapshot.latency_mode;
           log("latency_mode=" + active_latency_mode_);
         }
+        maybeApplyAdaptiveTelemetry(snapshot);
         if (config_.metrics_overlay_enabled && !config_.benchmark_mode) {
           metrics_overlay_->maybeUpdate(window_handle_, active_backend_label_, snapshot);
         }
@@ -221,10 +255,90 @@ int RuntimeApp::run() {
     config_.report_json_path,
     frame_metrics_->snapshot(),
     active_backend_label_,
-    config_.source,
-    ai_pipeline_->state());
+    config_,
+    ai_pipeline_->state(),
+    adaptive_runtime_event_);
   log("present_loop_frames=" + std::to_string(presented_frames));
   return EXIT_SUCCESS;
+}
+
+bool RuntimeApp::initialize_ai_pipeline() {
+  ai_pipeline_ = std::make_unique<inference::AiPipeline>(
+    config_,
+    device_.Get(),
+    device_context_.Get(),
+    [this](const std::string& message) { log(message); });
+  if (!ai_pipeline_->initialize()) {
+    log("ai_pipeline_init_failed");
+    return false;
+  }
+  return true;
+}
+
+bool RuntimeApp::applyAdaptiveDowngrade() {
+  const std::string current_profile = normalize_ascii(config_.profile_tier.empty() ? "safe" : config_.profile_tier);
+  const std::string lighter_profile = next_lighter_profile(current_profile);
+  if (lighter_profile != current_profile) {
+    config_.profile_tier = lighter_profile;
+    adaptive_runtime_event_ = "downgraded_profile_to_" + lighter_profile;
+  } else {
+    config_.pipeline_mode = "bypass";
+    config_.provider = "bypass";
+    config_.profile_tier = "safe";
+    adaptive_runtime_event_ = "downgraded_to_bypass";
+  }
+
+  adaptive_adjustment_applied_ = true;
+  if (!initialize_ai_pipeline()) {
+    config_.pipeline_mode = "bypass";
+    config_.provider = "bypass";
+    config_.profile_tier = "safe";
+    adaptive_runtime_event_ = "downgraded_to_bypass_reinit";
+    return initialize_ai_pipeline();
+  }
+
+  log("adaptive_runtime_event=" + adaptive_runtime_event_);
+  log("adaptive_profile_tier=" + config_.profile_tier);
+  log("adaptive_provider=" + ai_pipeline_->state().active_provider);
+  return true;
+}
+
+void RuntimeApp::maybeApplyAdaptiveTelemetry(const telemetry::FrameMetricsSnapshot& snapshot) {
+  if (adaptive_adjustment_applied_ ||
+      !config_.allow_runtime_downgrade ||
+      ai_pipeline_ == nullptr ||
+      !ai_pipeline_->state().ai_active ||
+      normalize_ascii(config_.pipeline_mode) != "ai") {
+    return;
+  }
+
+  const std::uint64_t required_samples = std::max<std::uint64_t>(
+    10,
+    config_.warmup_frames == 0 ? 10 : static_cast<std::uint64_t>(config_.warmup_frames));
+  if (snapshot.frame_count < required_samples) {
+    return;
+  }
+
+  const double target_min_fps = config_.adaptive_target_min_fps > 0.0 ? config_.adaptive_target_min_fps : 20.0;
+  const double max_latency_ms = config_.adaptive_max_latency_ms > 0.0 ? config_.adaptive_max_latency_ms : 75.0;
+  const double frame_p95_budget_ms = target_min_fps > 0.0 ? (1000.0 / target_min_fps) * 1.35 : 0.0;
+  const bool misses_fps = snapshot.fps_avg > 0.0 && snapshot.fps_avg < target_min_fps;
+  const bool misses_latency = snapshot.latency_ms_avg > max_latency_ms;
+  const bool misses_frame_budget = frame_p95_budget_ms > 0.0 && snapshot.frame_ms_p95 > frame_p95_budget_ms;
+
+  if (!misses_fps && !misses_latency && !misses_frame_budget) {
+    return;
+  }
+
+  if (misses_fps) {
+    log("adaptive_trigger=fps");
+  } else if (misses_latency) {
+    log("adaptive_trigger=latency");
+  } else {
+    log("adaptive_trigger=frame_p95");
+  }
+
+  (void)applyAdaptiveDowngrade();
 }
 
 bool RuntimeApp::create_device() {

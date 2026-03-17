@@ -13,6 +13,17 @@ struct SessionLaunchRequest {
   std::wstring launch_args;
   std::wstring gpu_display_name;
   std::wstring gpu_quality_tier;
+  std::wstring gpu_execution_lane;
+  std::wstring game_pace_class;
+  std::wstring override_mode;
+  std::wstring effective_pipeline_mode;
+  std::wstring effective_provider;
+  std::wstring effective_profile_tier;
+  std::wstring adaptive_reason;
+  std::wstring adaptive_source;
+  bool allow_runtime_downgrade{false};
+  double adaptive_target_min_fps{0.0};
+  double adaptive_max_latency_ms{0.0};
   std::wstring style_prompt;
   std::wstring capture_source;
   std::wstring backend;

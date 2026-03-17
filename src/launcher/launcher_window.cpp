@@ -20,10 +20,27 @@ constexpr wchar_t kWindowTitle[] = L"DefGame Launcher";
 enum ControlId : int {
   kGameComboId = 1001,
   kDeviceComboId = 1002,
-  kStylePromptEditId = 1003,
-  kStartButtonId = 1004,
-  kStatusLabelId = 1005,
+  kOverrideComboId = 1003,
+  kStylePromptEditId = 1004,
+  kStartButtonId = 1005,
+  kStatusLabelId = 1006,
 };
+
+constexpr const wchar_t* kOverrideModes[] = {
+  L"auto",
+  L"prefer-speed",
+  L"prefer-quality",
+};
+
+int override_index_for_mode(std::wstring_view override_mode) {
+  const auto normalized = adaptive::NormalizeAdaptiveOverride(override_mode);
+  for (int index = 0; index < static_cast<int>(std::size(kOverrideModes)); ++index) {
+    if (normalized == kOverrideModes[index]) {
+      return index;
+    }
+  }
+  return 0;
+}
 
 }  // namespace
 
@@ -59,7 +76,7 @@ bool LauncherWindow::initialize(HINSTANCE instance, bool show_window) {
     CW_USEDEFAULT,
     CW_USEDEFAULT,
     640,
-    360,
+    420,
     nullptr,
     nullptr,
     instance_,
@@ -72,7 +89,6 @@ bool LauncherWindow::initialize(HINSTANCE instance, bool show_window) {
   createControls();
   populateControls();
   updateStartButton();
-  updateStatusLabel(L"Select a game, device profile, and style prompt.");
 
   ShowWindow(window_handle_, show_window ? SW_SHOW : SW_HIDE);
   UpdateWindow(window_handle_);
@@ -96,6 +112,14 @@ void LauncherWindow::setSessionReportPath(std::filesystem::path session_report_p
   session_report_path_ = std::move(session_report_path);
 }
 
+void LauncherWindow::setAdaptiveRulesPath(std::filesystem::path adaptive_rules_path) {
+  adaptive_rules_path_ = std::move(adaptive_rules_path);
+  if (window_handle_ != nullptr) {
+    loadAdaptiveRules();
+    updateStartButton();
+  }
+}
+
 bool LauncherWindow::selectGameById(std::wstring_view game_id) {
   for (std::size_t index = 0; index < games_.size(); ++index) {
     if (games_[index].id == game_id) {
@@ -112,6 +136,20 @@ bool LauncherWindow::selectAdapterByIndex(int adapter_index) {
     return false;
   }
   SendMessageW(device_combo_, CB_SETCURSEL, static_cast<WPARAM>(adapter_index), 0);
+  updateStartButton();
+  return true;
+}
+
+bool LauncherWindow::selectOverrideMode(std::wstring_view override_mode) {
+  if (override_combo_ == nullptr) {
+    return false;
+  }
+
+  SendMessageW(
+    override_combo_,
+    CB_SETCURSEL,
+    static_cast<WPARAM>(override_index_for_mode(override_mode)),
+    0);
   updateStartButton();
   return true;
 }
@@ -166,15 +204,28 @@ LauncherStateSnapshot LauncherWindow::snapshot() const {
   state.adapter_count = adapters_.size();
   state.prompt_allows_free_text = true;
   state.start_enabled = start_button_ != nullptr && IsWindowEnabled(start_button_) == TRUE;
+  state.override_mode = currentOverrideMode();
 
   const int game_index = selectedGameIndex();
   if (game_index >= 0 && game_index < static_cast<int>(games_.size())) {
-    state.selected_game_id = games_[static_cast<std::size_t>(game_index)].id;
+    const auto& game = games_[static_cast<std::size_t>(game_index)];
+    state.selected_game_id = game.id;
+    state.selected_pace_class = game.pace_class;
   }
 
   const int adapter_index = selectedAdapterIndex();
   if (adapter_index >= 0 && adapter_index < static_cast<int>(adapters_.size())) {
-    state.selected_quality_tier = adapters_[static_cast<std::size_t>(adapter_index)].quality_tier;
+    const auto& adapter = adapters_[static_cast<std::size_t>(adapter_index)];
+    state.selected_quality_tier = adapter.quality_tier;
+    state.selected_execution_lane = adapter.execution_lane;
+  }
+
+  const auto decision = currentAdaptiveDecision();
+  if (!decision.pipeline_mode.empty()) {
+    state.effective_pipeline_mode = decision.pipeline_mode;
+    state.effective_provider = decision.provider;
+    state.effective_profile_tier = decision.profile_tier;
+    state.adaptive_reason = decision.adaptive_reason;
   }
 
   return state;
@@ -207,9 +258,9 @@ LRESULT LauncherWindow::handleMessage(UINT message, WPARAM wparam, LPARAM lparam
     case WM_COMMAND: {
       const int control_id = LOWORD(wparam);
       const int notify_code = HIWORD(wparam);
-      if ((control_id == kGameComboId || control_id == kDeviceComboId) && notify_code == CBN_SELCHANGE) {
+      if ((control_id == kGameComboId || control_id == kDeviceComboId || control_id == kOverrideComboId) &&
+          notify_code == CBN_SELCHANGE) {
         updateStartButton();
-        updateStatusLabel(L"Selection updated.");
         return 0;
       }
       if (control_id == kStartButtonId && notify_code == BN_CLICKED) {
@@ -291,10 +342,38 @@ void LauncherWindow::createControls() {
   CreateWindowExW(
     0,
     L"STATIC",
-    L"Style Prompt",
+    L"Adaptive Bias",
     WS_CHILD | WS_VISIBLE,
     24,
     104,
+    140,
+    20,
+    window_handle_,
+    nullptr,
+    instance_,
+    nullptr);
+
+  override_combo_ = CreateWindowExW(
+    0,
+    L"COMBOBOX",
+    nullptr,
+    WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+    24,
+    128,
+    280,
+    200,
+    window_handle_,
+    reinterpret_cast<HMENU>(static_cast<INT_PTR>(kOverrideComboId)),
+    instance_,
+    nullptr);
+
+  CreateWindowExW(
+    0,
+    L"STATIC",
+    L"Style Prompt",
+    WS_CHILD | WS_VISIBLE,
+    24,
+    168,
     140,
     20,
     window_handle_,
@@ -308,7 +387,7 @@ void LauncherWindow::createControls() {
     L"cinematic remaster",
     WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
     24,
-    128,
+    192,
     568,
     28,
     window_handle_,
@@ -322,9 +401,9 @@ void LauncherWindow::createControls() {
     L"",
     WS_CHILD | WS_VISIBLE,
     24,
-    180,
-    420,
-    24,
+    240,
+    560,
+    40,
     window_handle_,
     reinterpret_cast<HMENU>(static_cast<INT_PTR>(kStatusLabelId)),
     instance_,
@@ -336,7 +415,7 @@ void LauncherWindow::createControls() {
     L"Start",
     WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
     472,
-    220,
+    304,
     120,
     36,
     window_handle_,
@@ -346,6 +425,8 @@ void LauncherWindow::createControls() {
 }
 
 void LauncherWindow::populateControls() {
+  loadAdaptiveRules();
+
   for (std::size_t index = 0; index < games_.size(); ++index) {
     const auto item_index = static_cast<int>(SendMessageW(
       game_combo_,
@@ -358,6 +439,11 @@ void LauncherWindow::populateControls() {
   if (!games_.empty()) {
     SendMessageW(game_combo_, CB_SETCURSEL, 0, 0);
   }
+
+  for (const auto* label : {L"Auto", L"Prefer Speed", L"Prefer Quality"}) {
+    SendMessageW(override_combo_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+  }
+  SendMessageW(override_combo_, CB_SETCURSEL, 0, 0);
 
   for (std::size_t index = 0; index < adapters_.size(); ++index) {
     const auto label = gpu::FormatGpuAdapterLabel(adapters_[index]);
@@ -377,6 +463,13 @@ void LauncherWindow::populateControls() {
 void LauncherWindow::updateStartButton() {
   const bool can_start = selectedGameIndex() >= 0 && selectedAdapterIndex() >= 0;
   EnableWindow(start_button_, can_start ? TRUE : FALSE);
+
+  if (!can_start) {
+    updateStatusLabel(L"Select a game, device profile, adaptive bias, and style prompt.");
+    return;
+  }
+
+  updateStatusLabel(L"Adaptive: " + adaptive::FormatAdaptiveDecisionLabel(currentAdaptiveDecision()));
 }
 
 void LauncherWindow::updateStatusLabel(const std::wstring& text) {
@@ -421,6 +514,29 @@ const gpu::GpuAdapterEntry* LauncherWindow::selectedAdapter() const {
   return &adapters_[static_cast<std::size_t>(index)];
 }
 
+std::wstring LauncherWindow::currentOverrideMode() const {
+  if (override_combo_ == nullptr) {
+    return L"auto";
+  }
+
+  const int selection = static_cast<int>(SendMessageW(override_combo_, CB_GETCURSEL, 0, 0));
+  if (selection == CB_ERR || selection < 0 || selection >= static_cast<int>(std::size(kOverrideModes))) {
+    return L"auto";
+  }
+
+  return kOverrideModes[selection];
+}
+
+adaptive::AdaptiveDecision LauncherWindow::currentAdaptiveDecision() const {
+  const auto* game = selectedGame();
+  const auto* adapter = selectedAdapter();
+  if (game == nullptr || adapter == nullptr) {
+    return {};
+  }
+
+  return adaptive::ResolveAdaptiveDecision(*game, *adapter, adaptive_rules_, currentOverrideMode());
+}
+
 std::wstring LauncherWindow::currentStylePrompt() const {
   const int length = GetWindowTextLengthW(style_prompt_edit_);
   std::wstring buffer(static_cast<std::size_t>(length + 1), L'\0');
@@ -444,6 +560,7 @@ std::filesystem::path LauncherWindow::activeSessionPath() const {
 
 session::SessionLaunchRequest LauncherWindow::buildLaunchRequest() const {
   session::SessionLaunchRequest request;
+  const auto decision = currentAdaptiveDecision();
 
   const auto* game = selectedGame();
   if (game != nullptr) {
@@ -454,16 +571,36 @@ session::SessionLaunchRequest LauncherWindow::buildLaunchRequest() const {
     request.launch_args = game->launch_args;
     request.capture_source = game->capture_source.empty() ? L"desktop" : game->capture_source;
     request.backend = game->preferred_backend.empty() ? L"auto" : game->preferred_backend;
+    request.game_pace_class = decision.pace_class.empty() ? game->pace_class : decision.pace_class;
   }
 
   const auto* adapter = selectedAdapter();
   if (adapter != nullptr) {
     request.gpu_display_name = adapter->display_name;
     request.gpu_quality_tier = adapter->quality_tier;
+    request.gpu_execution_lane = decision.execution_lane.empty() ? adapter->execution_lane : decision.execution_lane;
   }
 
+  request.override_mode = decision.override_mode.empty() ? currentOverrideMode() : decision.override_mode;
+  request.effective_pipeline_mode = decision.pipeline_mode.empty() ? L"baseline" : decision.pipeline_mode;
+  request.effective_provider = decision.provider.empty() ? L"baseline" : decision.provider;
+  request.effective_profile_tier = decision.profile_tier.empty() ? request.gpu_quality_tier : decision.profile_tier;
+  request.adaptive_reason = decision.adaptive_reason;
+  request.adaptive_source = adaptive_rules_.empty() ? L"resolver-fallback" : L"adaptive-rules";
+  request.allow_runtime_downgrade = decision.allow_runtime_downgrade;
+  request.adaptive_target_min_fps = decision.target_min_fps;
+  request.adaptive_max_latency_ms = decision.max_latency_ms;
   request.style_prompt = currentStylePrompt();
   return request;
+}
+
+void LauncherWindow::loadAdaptiveRules() {
+  adaptive_rules_.clear();
+  if (adaptive_rules_path_.empty() || !std::filesystem::exists(adaptive_rules_path_)) {
+    return;
+  }
+
+  adaptive_rules_ = adaptive::LoadAdaptiveRules(adaptive_rules_path_.wstring());
 }
 
 }  // namespace defgame::launcher

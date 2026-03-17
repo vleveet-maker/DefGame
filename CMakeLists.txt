@@ -114,6 +114,7 @@ defgame_apply_runtime_target_settings(defgame_benchmark)
 add_executable(defgame_launcher
   src/launcher/main.cpp
   src/launcher/launcher_window.cpp
+  src/adaptive/profile_resolver.cpp
   src/config/game_catalog.cpp
   src/gpu/adapter_catalog.cpp
   src/session/session_request.cpp
@@ -174,3 +175,26 @@ add_dependencies(smoke_benchmark_ai_contract defgame_benchmark)
 
 add_test(NAME smoke_benchmark_ai_contract COMMAND smoke_benchmark_ai_contract)
 set_tests_properties(smoke_benchmark_ai_contract PROPERTIES LABELS "smoke;phase3")
+
+add_executable(smoke_adaptive_profile_resolver
+  tests/smoke/adaptive_profile_resolver_smoke.cpp
+  src/adaptive/profile_resolver.cpp
+  src/config/game_catalog.cpp
+)
+
+target_include_directories(smoke_adaptive_profile_resolver PRIVATE src)
+target_compile_definitions(smoke_adaptive_profile_resolver PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+add_test(NAME smoke_adaptive_profile_resolver COMMAND smoke_adaptive_profile_resolver)
+set_tests_properties(smoke_adaptive_profile_resolver PROPERTIES LABELS "smoke;phase4")
+
+add_executable(smoke_adaptive_session_policy
+  tests/smoke/adaptive_session_policy_smoke.cpp
+)
+
+target_include_directories(smoke_adaptive_session_policy PRIVATE src)
+target_compile_definitions(smoke_adaptive_session_policy PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+add_dependencies(smoke_adaptive_session_policy defgame_launcher defgame_benchmark fake_game_fixture)
+
+add_test(NAME smoke_adaptive_session_policy COMMAND smoke_adaptive_session_policy)
+set_tests_properties(smoke_adaptive_session_policy PROPERTIES LABELS "smoke;phase4")

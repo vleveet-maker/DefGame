@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <string>
 
 #include <windows.h>
@@ -151,7 +152,10 @@ std::wstring build_runtime_command_line(
   command_line += L" --backend ";
   command_line += quote_argument(request.backend.empty() ? L"auto" : request.backend);
   command_line += L" --duration-ms 0 --metrics-overlay on";
-  command_line += L" --pipeline ai --provider auto";
+  command_line += L" --pipeline ";
+  command_line += quote_argument(request.effective_pipeline_mode.empty() ? L"baseline" : request.effective_pipeline_mode);
+  command_line += L" --provider ";
+  command_line += quote_argument(request.effective_provider.empty() ? L"auto" : request.effective_provider);
   command_line += L" --inference-config ";
   command_line += quote_argument(inference_config_path);
   command_line += L" --session-file ";
@@ -159,7 +163,24 @@ std::wstring build_runtime_command_line(
   command_line += L" --game-id ";
   command_line += quote_argument(request.game_id);
   command_line += L" --profile-tier ";
-  command_line += quote_argument(request.gpu_quality_tier);
+  command_line += quote_argument(
+    request.effective_profile_tier.empty() ? request.gpu_quality_tier : request.effective_profile_tier);
+  command_line += L" --execution-lane ";
+  command_line += quote_argument(request.gpu_execution_lane);
+  command_line += L" --game-pace ";
+  command_line += quote_argument(request.game_pace_class);
+  command_line += L" --override-mode ";
+  command_line += quote_argument(request.override_mode.empty() ? L"auto" : request.override_mode);
+  command_line += L" --adaptive-reason ";
+  command_line += quote_argument(request.adaptive_reason);
+  command_line += L" --adaptive-source ";
+  command_line += quote_argument(request.adaptive_source.empty() ? L"launcher-resolver" : request.adaptive_source);
+  command_line += L" --allow-runtime-downgrade ";
+  command_line += quote_argument(request.allow_runtime_downgrade ? L"on" : L"off");
+  command_line += L" --target-min-fps ";
+  command_line += quote_argument(std::to_wstring(request.adaptive_target_min_fps));
+  command_line += L" --max-latency-ms ";
+  command_line += quote_argument(std::to_wstring(request.adaptive_max_latency_ms));
   command_line += L" --style-prompt ";
   command_line += quote_argument(request.style_prompt);
   return command_line;
@@ -208,6 +229,11 @@ bool SessionOrchestrator::Launch(
   last_result_.session_file = active_session_path_for(runtime_exe_path).wstring();
   last_result_.launched_game_id = request.game_id;
   last_result_.launched_quality_tier = request.gpu_quality_tier;
+  last_result_.effective_pipeline_mode = request.effective_pipeline_mode;
+  last_result_.effective_provider = request.effective_provider;
+  last_result_.effective_profile_tier = request.effective_profile_tier;
+  last_result_.override_mode = request.override_mode;
+  last_result_.adaptive_reason = request.adaptive_reason;
   last_result_.style_prompt = request.style_prompt;
 
   if (!ensure_job_object()) {
@@ -316,6 +342,7 @@ bool SessionOrchestrator::write_session_report(std::wstring_view session_report_
     return false;
   }
 
+  stream << std::fixed << std::setprecision(2);
   stream << "{\n"
          << "  \"session_started\": " << (last_result_.session_started ? "true" : "false") << ",\n"
          << "  \"game_pid\": " << last_result_.game_pid << ",\n"
@@ -324,6 +351,13 @@ bool SessionOrchestrator::write_session_report(std::wstring_view session_report_
          << "  \"launched_game_id\": \"" << escape_json(to_utf8(last_result_.launched_game_id)) << "\",\n"
          << "  \"launched_quality_tier\": \""
          << escape_json(to_utf8(last_result_.launched_quality_tier)) << "\",\n"
+         << "  \"effective_pipeline_mode\": \""
+         << escape_json(to_utf8(last_result_.effective_pipeline_mode)) << "\",\n"
+         << "  \"effective_provider\": \"" << escape_json(to_utf8(last_result_.effective_provider)) << "\",\n"
+         << "  \"effective_profile_tier\": \""
+         << escape_json(to_utf8(last_result_.effective_profile_tier)) << "\",\n"
+         << "  \"override_mode\": \"" << escape_json(to_utf8(last_result_.override_mode)) << "\",\n"
+         << "  \"adaptive_reason\": \"" << escape_json(to_utf8(last_result_.adaptive_reason)) << "\",\n"
          << "  \"style_prompt\": \"" << escape_json(to_utf8(last_result_.style_prompt)) << "\"\n"
          << "}\n";
   return stream.good();
