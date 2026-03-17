@@ -21,8 +21,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Adaptive Quality
 
-- [ ] **ADAPT-01**: DefGame can choose quality presets based on detected GPU capability
-- [ ] **ADAPT-02**: DefGame can choose different quality presets based on the selected game or game class
+- [x] **ADAPT-01**: DefGame can choose quality presets based on detected GPU capability
+- [x] **ADAPT-02**: DefGame can choose different quality presets based on the selected game or game class
 - [x] **ADAPT-03**: User can see the FPS and latency metrics needed to judge whether the session is playable
 
 ### Compatibility
@@ -73,8 +73,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SESS-03 | Phase 2 | Complete |
 | PIPE-02 | Phase 3 | Complete |
 | PIPE-03 | Phase 3 | Complete |
-| ADAPT-01 | Phase 4 | Pending |
-| ADAPT-02 | Phase 4 | Pending |
+| ADAPT-01 | Phase 4 | Complete |
+| ADAPT-02 | Phase 4 | Complete |
 | COMP-01 | Phase 5 | Pending |
 | COMP-02 | Phase 6 | Pending |
 
@@ -85,4 +85,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-16*
-*Last updated: 2026-03-17 after Phase 3 execution*
+*Last updated: 2026-03-17 after Phase 4 execution*

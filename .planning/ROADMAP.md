@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Baseline Capture** - Собрать baseline capture/present loop и telemetry без тяжелой AI-магии (completed 2026-03-16)
 - [x] **Phase 2: Session Shell** - Добавить launcher flow с выбором игры, GPU и style prompt (completed 2026-03-17)
 - [x] **Phase 3: AI Main Path** - Подключить one-step enhancement и выводить результат на основной экран (completed 2026-03-17)
-- [ ] **Phase 4: Adaptive Profiles** - Научить систему менять quality по GPU и типу игры
+- [x] **Phase 4: Adaptive Profiles** - Научить систему менять quality по GPU и типу игры (completed 2026-03-17)
 - [ ] **Phase 5: Game Compatibility** - Довести выбранные target games до стабильных игровых сессий
 - [ ] **Phase 6: V1 Acceptance** - Подтвердить shooter floor, стабильность и личную пригодность MVP
 
@@ -74,8 +74,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 04-01: Реализовать capability/profile resolver
-- [ ] 04-02: Связать adaptive rules с runtime telemetry
+- [x] 04-01: Реализовать capability/profile resolver
+- [x] 04-02: Связать adaptive rules с runtime telemetry
 
 ### Phase 5: Game Compatibility
 **Goal**: Закрыть совместимость и стабильность на целевых играх MVP
@@ -115,6 +115,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 1. Baseline Capture | 2/2 | Complete   | 2026-03-16 |
 | 2. Session Shell | 2/2 | Complete | 2026-03-17 |
 | 3. AI Main Path | 2/2 | Complete | 2026-03-17 |
-| 4. Adaptive Profiles | 0/2 | Not started | - |
+| 4. Adaptive Profiles | 2/2 | Complete | 2026-03-17 |
 | 5. Game Compatibility | 0/2 | Not started | - |
 | 6. V1 Acceptance | 0/2 | Not started | - |
