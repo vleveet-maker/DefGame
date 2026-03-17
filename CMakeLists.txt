@@ -225,3 +225,23 @@ add_dependencies(smoke_compatibility_probe defgame_compat_probe defgame_app fake
 
 add_test(NAME smoke_compatibility_probe COMMAND smoke_compatibility_probe)
 set_tests_properties(smoke_compatibility_probe PROPERTIES LABELS "smoke;phase5")
+
+add_executable(defgame_support_matrix
+  src/tools/support_matrix_cli.cpp
+  src/compatibility/compatibility_catalog.cpp
+  src/config/game_catalog.cpp
+)
+
+target_include_directories(defgame_support_matrix PRIVATE src)
+target_compile_definitions(defgame_support_matrix PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+add_executable(smoke_support_matrix_contract
+  tests/smoke/support_matrix_contract_smoke.cpp
+)
+
+target_include_directories(smoke_support_matrix_contract PRIVATE src)
+target_compile_definitions(smoke_support_matrix_contract PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+add_dependencies(smoke_support_matrix_contract defgame_support_matrix)
+
+add_test(NAME smoke_support_matrix_contract COMMAND smoke_support_matrix_contract)
+set_tests_properties(smoke_support_matrix_contract PROPERTIES LABELS "smoke;phase5")
