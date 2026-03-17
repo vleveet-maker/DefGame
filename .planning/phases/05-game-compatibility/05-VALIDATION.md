@@ -1,9 +1,9 @@
 ---
 phase: 5
 slug: game-compatibility
-status: planned
-nyquist_compliant: false
-wave_0_complete: false
+status: awaiting-human-verification
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-03-17
 ---
 
@@ -38,21 +38,21 @@ created: 2026-03-17
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists? | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 5-01-01 | 01 | 1 | COMP-01 | build | `cmake --build build --config Debug --target defgame_launcher defgame_compat_probe` | W0 | pending |
-| 5-01-02 | 01 | 1 | COMP-01 | targeted smoke | `ctest --test-dir build --output-on-failure -R smoke_compatibility_probe -C Debug` | W0 | pending |
-| 5-01-03 | 01 | 1 | COMP-01 | smoke | `ctest --test-dir build --output-on-failure -L smoke -C Debug` | W0 | pending |
-| 5-02-01 | 02 | 2 | COMP-01 | build | `cmake --build build --config Debug --target defgame_launcher defgame_support_matrix smoke_support_matrix_contract` | W0 | pending |
-| 5-02-02 | 02 | 2 | COMP-01 | targeted smoke | `ctest --test-dir build --output-on-failure -R smoke_support_matrix_contract -C Debug` | W0 | pending |
-| 5-02-03 | 02 | 2 | COMP-01 | smoke | `ctest --test-dir build --output-on-failure -L smoke -C Debug` | W0 | pending |
+| 5-01-01 | 01 | 1 | COMP-01 | build | `cmake --build build --config Debug --target defgame_launcher defgame_compat_probe` | W0 | complete |
+| 5-01-02 | 01 | 1 | COMP-01 | targeted smoke | `ctest --test-dir build --output-on-failure -R smoke_compatibility_probe -C Debug` | W0 | complete |
+| 5-01-03 | 01 | 1 | COMP-01 | smoke | `ctest --test-dir build --output-on-failure -L smoke -C Debug` | W0 | complete |
+| 5-02-01 | 02 | 2 | COMP-01 | build | `cmake --build build --config Debug --target defgame_launcher defgame_support_matrix smoke_support_matrix_contract` | W0 | complete |
+| 5-02-02 | 02 | 2 | COMP-01 | targeted smoke | `ctest --test-dir build --output-on-failure -R smoke_support_matrix_contract -C Debug` | W0 | complete |
+| 5-02-03 | 02 | 2 | COMP-01 | smoke | `ctest --test-dir build --output-on-failure -L smoke -C Debug` | W0 | complete |
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] `config/compatibility_profiles.ini` - per-game compatibility policy and support tier source of truth
-- [ ] `tests/fixtures/compatibility_profiles.ini` - deterministic compatibility fixture
-- [ ] `tests/smoke/compatibility_probe_smoke.cpp` - repeatable probe contract smoke
-- [ ] `tests/smoke/support_matrix_contract_smoke.cpp` - support-matrix and launcher-hint contract smoke
+- [x] `config/compatibility_profiles.ini` - per-game compatibility policy and support tier source of truth
+- [x] `tests/fixtures/compatibility_profiles.ini` - deterministic compatibility fixture
+- [x] `tests/smoke/compatibility_probe_smoke.cpp` - repeatable probe contract smoke
+- [x] `tests/smoke/support_matrix_contract_smoke.cpp` - support-matrix and launcher-hint contract smoke
 
 ---
 
@@ -68,11 +68,10 @@ created: 2026-03-17
 
 ## Validation Sign-Off
 
-- [ ] All phase tasks have automated verification coverage
-- [ ] Sampling continuity is preserved through smoke commands
-- [ ] Wave 0 bootstrap files exist
-- [ ] No watch-mode automation added
-- [ ] Feedback latency stays within the smoke budget
-- [ ] `nyquist_compliant: true` can be set only after the compatibility smoke path is green and at least the planned manual validations are documented
-
-**Approval:** planned
+- [x] All phase tasks have automated verification coverage
+- [x] Sampling continuity is preserved through smoke commands
+- [x] Wave 0 bootstrap files exist
+- [x] No watch-mode automation added
+- [x] Feedback latency stays within the smoke budget
+- [x] `nyquist_compliant: true` is justified for the automated path; real-game validation remains documented as a human gate
+**Approval:** awaiting human verification

@@ -1,8 +1,8 @@
-# Roadmap: DefGame
+﻿# Roadmap: DefGame
 
 ## Overview
 
-DefGame starts as a latency-first MVP: сначала мы доказываем, что можем захватывать и переотображать старую игру с измеряемым frame budget, потом добавляем one-step AI enhancement, затем делаем quality adaptation по GPU и типу игры, и только после этого закрываем совместимость и acceptance criteria на выбранных тайтлах.
+DefGame starts as a latency-first MVP: СЃРЅР°С‡Р°Р»Р° РјС‹ РґРѕРєР°Р·С‹РІР°РµРј, С‡С‚Рѕ РјРѕР¶РµРј Р·Р°С…РІР°С‚С‹РІР°С‚СЊ Рё РїРµСЂРµРѕС‚РѕР±СЂР°Р¶Р°С‚СЊ СЃС‚Р°СЂСѓСЋ РёРіСЂСѓ СЃ РёР·РјРµСЂСЏРµРјС‹Рј frame budget, РїРѕС‚РѕРј РґРѕР±Р°РІР»СЏРµРј one-step AI enhancement, Р·Р°С‚РµРј РґРµР»Р°РµРј quality adaptation РїРѕ GPU Рё С‚РёРїСѓ РёРіСЂС‹, Рё С‚РѕР»СЊРєРѕ РїРѕСЃР»Рµ СЌС‚РѕРіРѕ Р·Р°РєСЂС‹РІР°РµРј СЃРѕРІРјРµСЃС‚РёРјРѕСЃС‚СЊ Рё acceptance criteria РЅР° РІС‹Р±СЂР°РЅРЅС‹С… С‚Р°Р№С‚Р»Р°С….
 
 ## Phases
 
@@ -12,23 +12,23 @@ DefGame starts as a latency-first MVP: сначала мы доказываем,
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [x] **Phase 1: Baseline Capture** - Собрать baseline capture/present loop и telemetry без тяжелой AI-магии (completed 2026-03-16)
-- [x] **Phase 2: Session Shell** - Добавить launcher flow с выбором игры, GPU и style prompt (completed 2026-03-17)
-- [x] **Phase 3: AI Main Path** - Подключить one-step enhancement и выводить результат на основной экран (completed 2026-03-17)
-- [x] **Phase 4: Adaptive Profiles** - Научить систему менять quality по GPU и типу игры (completed 2026-03-17)
-- [ ] **Phase 5: Game Compatibility** - Довести выбранные target games до стабильных игровых сессий
-- [ ] **Phase 6: V1 Acceptance** - Подтвердить shooter floor, стабильность и личную пригодность MVP
+- [x] **Phase 1: Baseline Capture** - РЎРѕР±СЂР°С‚СЊ baseline capture/present loop Рё telemetry Р±РµР· С‚СЏР¶РµР»РѕР№ AI-РјР°РіРёРё (completed 2026-03-16)
+- [x] **Phase 2: Session Shell** - Р”РѕР±Р°РІРёС‚СЊ launcher flow СЃ РІС‹Р±РѕСЂРѕРј РёРіСЂС‹, GPU Рё style prompt (completed 2026-03-17)
+- [x] **Phase 3: AI Main Path** - РџРѕРґРєР»СЋС‡РёС‚СЊ one-step enhancement Рё РІС‹РІРѕРґРёС‚СЊ СЂРµР·СѓР»СЊС‚Р°С‚ РЅР° РѕСЃРЅРѕРІРЅРѕР№ СЌРєСЂР°РЅ (completed 2026-03-17)
+- [x] **Phase 4: Adaptive Profiles** - РќР°СѓС‡РёС‚СЊ СЃРёСЃС‚РµРјСѓ РјРµРЅСЏС‚СЊ quality РїРѕ GPU Рё С‚РёРїСѓ РёРіСЂС‹ (completed 2026-03-17)
+- [ ] **Phase 5: Game Compatibility** - Р”РѕРІРµСЃС‚Рё РІС‹Р±СЂР°РЅРЅС‹Рµ target games РґРѕ СЃС‚Р°Р±РёР»СЊРЅС‹С… РёРіСЂРѕРІС‹С… СЃРµСЃСЃРёР№
+- [ ] **Phase 6: V1 Acceptance** - РџРѕРґС‚РІРµСЂРґРёС‚СЊ shooter floor, СЃС‚Р°Р±РёР»СЊРЅРѕСЃС‚СЊ Рё Р»РёС‡РЅСѓСЋ РїСЂРёРіРѕРґРЅРѕСЃС‚СЊ MVP
 
 ## Phase Details
 
 ### Phase 1: Baseline Capture
-**Goal**: Получить стабильный capture/present runtime с измеримыми FPS и latency метриками
+**Goal**: РџРѕР»СѓС‡РёС‚СЊ СЃС‚Р°Р±РёР»СЊРЅС‹Р№ capture/present runtime СЃ РёР·РјРµСЂРёРјС‹РјРё FPS Рё latency РјРµС‚СЂРёРєР°РјРё
 **Depends on**: Nothing (first phase)
 **Requirements**: [PIPE-01, ADAPT-03]
 **Success Criteria** (what must be TRUE):
-  1. DefGame может захватывать и показывать видеопоток целевой игры или тестового окна в реальном времени
-  2. Пользователь видит FPS и latency метрики, достаточные для оценки playability
-  3. Базовый runtime работает без обязательной AI-обработки и служит контрольной точкой для дальнейших фаз
+  1. DefGame РјРѕР¶РµС‚ Р·Р°С…РІР°С‚С‹РІР°С‚СЊ Рё РїРѕРєР°Р·С‹РІР°С‚СЊ РІРёРґРµРѕРїРѕС‚РѕРє С†РµР»РµРІРѕР№ РёРіСЂС‹ РёР»Рё С‚РµСЃС‚РѕРІРѕРіРѕ РѕРєРЅР° РІ СЂРµР°Р»СЊРЅРѕРј РІСЂРµРјРµРЅРё
+  2. РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РІРёРґРёС‚ FPS Рё latency РјРµС‚СЂРёРєРё, РґРѕСЃС‚Р°С‚РѕС‡РЅС‹Рµ РґР»СЏ РѕС†РµРЅРєРё playability
+  3. Р‘Р°Р·РѕРІС‹Р№ runtime СЂР°Р±РѕС‚Р°РµС‚ Р±РµР· РѕР±СЏР·Р°С‚РµР»СЊРЅРѕР№ AI-РѕР±СЂР°Р±РѕС‚РєРё Рё СЃР»СѓР¶РёС‚ РєРѕРЅС‚СЂРѕР»СЊРЅРѕР№ С‚РѕС‡РєРѕР№ РґР»СЏ РґР°Р»СЊРЅРµР№С€РёС… С„Р°Р·
 **Plans**: 2 plans
 
 Plans:
@@ -36,74 +36,74 @@ Plans:
 - [x] 01-02-PLAN.md - Add frame metrics, visible telemetry, and a benchmark JSON harness
 
 ### Phase 2: Session Shell
-**Goal**: Дать пользователю управляемый session flow перед запуском игры
+**Goal**: Р”Р°С‚СЊ РїРѕР»СЊР·РѕРІР°С‚РµР»СЋ СѓРїСЂР°РІР»СЏРµРјС‹Р№ session flow РїРµСЂРµРґ Р·Р°РїСѓСЃРєРѕРј РёРіСЂС‹
 **Depends on**: Phase 1
 **Requirements**: [SESS-01, SESS-02, SESS-03]
 **Success Criteria** (what must be TRUE):
-  1. Пользователь может выбрать игру из конфигурации DefGame и запустить ее через оболочку
-  2. Перед стартом пользователь может выбрать GPU/profile tier
-  3. Перед стартом пользователь может ввести короткий свободный style prompt
+  1. РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РјРѕР¶РµС‚ РІС‹Р±СЂР°С‚СЊ РёРіСЂСѓ РёР· РєРѕРЅС„РёРіСѓСЂР°С†РёРё DefGame Рё Р·Р°РїСѓСЃС‚РёС‚СЊ РµРµ С‡РµСЂРµР· РѕР±РѕР»РѕС‡РєСѓ
+  2. РџРµСЂРµРґ СЃС‚Р°СЂС‚РѕРј РїРѕР»СЊР·РѕРІР°С‚РµР»СЊ РјРѕР¶РµС‚ РІС‹Р±СЂР°С‚СЊ GPU/profile tier
+  3. РџРµСЂРµРґ СЃС‚Р°СЂС‚РѕРј РїРѕР»СЊР·РѕРІР°С‚РµР»СЊ РјРѕР¶РµС‚ РІРІРµСЃС‚Рё РєРѕСЂРѕС‚РєРёР№ СЃРІРѕР±РѕРґРЅС‹Р№ style prompt
 **Plans**: 2 plans
 
 Plans:
-- [x] 02-01: Сделать launcher/session UI
-- [x] 02-02: Подключить session orchestration и profile loading
+- [x] 02-01: РЎРґРµР»Р°С‚СЊ launcher/session UI
+- [x] 02-02: РџРѕРґРєР»СЋС‡РёС‚СЊ session orchestration Рё profile loading
 
 ### Phase 3: AI Main Path
-**Goal**: Подключить легкий AI enhancement path и безопасный fallback для main-screen output
+**Goal**: РџРѕРґРєР»СЋС‡РёС‚СЊ Р»РµРіРєРёР№ AI enhancement path Рё Р±РµР·РѕРїР°СЃРЅС‹Р№ fallback РґР»СЏ main-screen output
 **Depends on**: Phase 2
 **Requirements**: [PIPE-02, PIPE-03]
 **Success Criteria** (what must be TRUE):
-  1. AI-enhanced изображение выводится на основной экран в реальном времени
-  2. Система может переключиться на более легкий preset или bypass вместо падения
-  3. Пользователь может сравнить baseline и AI path по telemetry, не выходя за рамки рабочего session flow
+  1. AI-enhanced РёР·РѕР±СЂР°Р¶РµРЅРёРµ РІС‹РІРѕРґРёС‚СЃСЏ РЅР° РѕСЃРЅРѕРІРЅРѕР№ СЌРєСЂР°РЅ РІ СЂРµР°Р»СЊРЅРѕРј РІСЂРµРјРµРЅРё
+  2. РЎРёСЃС‚РµРјР° РјРѕР¶РµС‚ РїРµСЂРµРєР»СЋС‡РёС‚СЊСЃСЏ РЅР° Р±РѕР»РµРµ Р»РµРіРєРёР№ preset РёР»Рё bypass РІРјРµСЃС‚Рѕ РїР°РґРµРЅРёСЏ
+  3. РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РјРѕР¶РµС‚ СЃСЂР°РІРЅРёС‚СЊ baseline Рё AI path РїРѕ telemetry, РЅРµ РІС‹С…РѕРґСЏ Р·Р° СЂР°РјРєРё СЂР°Р±РѕС‡РµРіРѕ session flow
 **Plans**: 2 plans
 
 Plans:
-- [x] 03-01: Интегрировать one-step inference path
-- [x] 03-02: Добавить fallback/degradation behavior
+- [x] 03-01: РРЅС‚РµРіСЂРёСЂРѕРІР°С‚СЊ one-step inference path
+- [x] 03-02: Р”РѕР±Р°РІРёС‚СЊ fallback/degradation behavior
 
 ### Phase 4: Adaptive Profiles
-**Goal**: Автоматизировать выбор quality режима по GPU и характеру игры
+**Goal**: РђРІС‚РѕРјР°С‚РёР·РёСЂРѕРІР°С‚СЊ РІС‹Р±РѕСЂ quality СЂРµР¶РёРјР° РїРѕ GPU Рё С…Р°СЂР°РєС‚РµСЂСѓ РёРіСЂС‹
 **Depends on**: Phase 3
 **Requirements**: [ADAPT-01, ADAPT-02]
 **Success Criteria** (what must be TRUE):
-  1. DefGame выбирает разные quality presets для разных GPU capability tiers
-  2. DefGame умеет различать хотя бы быстрый и медленный игровые классы при выборе processing budget
-  3. Пользователь может переопределить автоматический выбор, если хочет более быстрый или более красивый режим
+  1. DefGame РІС‹Р±РёСЂР°РµС‚ СЂР°Р·РЅС‹Рµ quality presets РґР»СЏ СЂР°Р·РЅС‹С… GPU capability tiers
+  2. DefGame СѓРјРµРµС‚ СЂР°Р·Р»РёС‡Р°С‚СЊ С…РѕС‚СЏ Р±С‹ Р±С‹СЃС‚СЂС‹Р№ Рё РјРµРґР»РµРЅРЅС‹Р№ РёРіСЂРѕРІС‹Рµ РєР»Р°СЃСЃС‹ РїСЂРё РІС‹Р±РѕСЂРµ processing budget
+  3. РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РјРѕР¶РµС‚ РїРµСЂРµРѕРїСЂРµРґРµР»РёС‚СЊ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РІС‹Р±РѕСЂ, РµСЃР»Рё С…РѕС‡РµС‚ Р±РѕР»РµРµ Р±С‹СЃС‚СЂС‹Р№ РёР»Рё Р±РѕР»РµРµ РєСЂР°СЃРёРІС‹Р№ СЂРµР¶РёРј
 **Plans**: 2 plans
 
 Plans:
-- [x] 04-01: Реализовать capability/profile resolver
-- [x] 04-02: Связать adaptive rules с runtime telemetry
+- [x] 04-01: Р РµР°Р»РёР·РѕРІР°С‚СЊ capability/profile resolver
+- [x] 04-02: РЎРІСЏР·Р°С‚СЊ adaptive rules СЃ runtime telemetry
 
 ### Phase 5: Game Compatibility
-**Goal**: Закрыть совместимость и стабильность на целевых играх MVP
+**Goal**: Р—Р°РєСЂС‹С‚СЊ СЃРѕРІРјРµСЃС‚РёРјРѕСЃС‚СЊ Рё СЃС‚Р°Р±РёР»СЊРЅРѕСЃС‚СЊ РЅР° С†РµР»РµРІС‹С… РёРіСЂР°С… MVP
 **Depends on**: Phase 4
 **Requirements**: [COMP-01]
 **Success Criteria** (what must be TRUE):
-  1. Как минимум 2-3 игры из целевого списка проходят launch/capture/present cycle без критических срывов
-  2. Для поддерживаемых игр определены working presets и documented quirks
-  3. Поддержка не основана на ручном "магическом" запуске - flow повторяем
+  1. РљР°Рє РјРёРЅРёРјСѓРј 2-3 РёРіСЂС‹ РёР· С†РµР»РµРІРѕРіРѕ СЃРїРёСЃРєР° РїСЂРѕС…РѕРґСЏС‚ launch/capture/present cycle Р±РµР· РєСЂРёС‚РёС‡РµСЃРєРёС… СЃСЂС‹РІРѕРІ
+  2. Р”Р»СЏ РїРѕРґРґРµСЂР¶РёРІР°РµРјС‹С… РёРіСЂ РѕРїСЂРµРґРµР»РµРЅС‹ working presets Рё documented quirks
+  3. РџРѕРґРґРµСЂР¶РєР° РЅРµ РѕСЃРЅРѕРІР°РЅР° РЅР° СЂСѓС‡РЅРѕРј "РјР°РіРёС‡РµСЃРєРѕРј" Р·Р°РїСѓСЃРєРµ - flow РїРѕРІС‚РѕСЂСЏРµРј
 **Plans**: 2 plans
 
 Plans:
-- [ ] 05-01: Проверить и стабилизировать target games
-- [ ] 05-02: Описать support matrix и game-specific quirks
+- [x] 05-01: Проверить и стабилизировать target games
+- [x] 05-02: Описать support matrix и game-specific quirks
 
 ### Phase 6: V1 Acceptance
-**Goal**: Подтвердить, что MVP действительно играбелен и ценен на личном железе пользователя
+**Goal**: РџРѕРґС‚РІРµСЂРґРёС‚СЊ, С‡С‚Рѕ MVP РґРµР№СЃС‚РІРёС‚РµР»СЊРЅРѕ РёРіСЂР°Р±РµР»РµРЅ Рё С†РµРЅРµРЅ РЅР° Р»РёС‡РЅРѕРј Р¶РµР»РµР·Рµ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ
 **Depends on**: Phase 5
 **Requirements**: [COMP-02]
 **Success Criteria** (what must be TRUE):
-  1. Shooter-like target session удерживает не меньше 20 FPS на RTX 4080M profile
-  2. Медленные игры могут использовать более качественный preset без разрушения session stability
-  3. Пользователь может честно сказать, что DefGame уже полезен как личный tool для старых игр
+  1. Shooter-like target session СѓРґРµСЂР¶РёРІР°РµС‚ РЅРµ РјРµРЅСЊС€Рµ 20 FPS РЅР° RTX 4080M profile
+  2. РњРµРґР»РµРЅРЅС‹Рµ РёРіСЂС‹ РјРѕРіСѓС‚ РёСЃРїРѕР»СЊР·РѕРІР°С‚СЊ Р±РѕР»РµРµ РєР°С‡РµСЃС‚РІРµРЅРЅС‹Р№ preset Р±РµР· СЂР°Р·СЂСѓС€РµРЅРёСЏ session stability
+  3. РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РјРѕР¶РµС‚ С‡РµСЃС‚РЅРѕ СЃРєР°Р·Р°С‚СЊ, С‡С‚Рѕ DefGame СѓР¶Рµ РїРѕР»РµР·РµРЅ РєР°Рє Р»РёС‡РЅС‹Р№ tool РґР»СЏ СЃС‚Р°СЂС‹С… РёРіСЂ
 **Plans**: TBD
 
 Plans:
-- [ ] 06-01: Провести acceptance benchmarks и tuning
-- [ ] 06-02: Довести v1 polishing issues, найденные в playtests
+- [ ] 06-01: РџСЂРѕРІРµСЃС‚Рё acceptance benchmarks Рё tuning
+- [ ] 06-02: Р”РѕРІРµСЃС‚Рё v1 polishing issues, РЅР°Р№РґРµРЅРЅС‹Рµ РІ playtests
 
 ## Progress
 
@@ -116,5 +116,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 2. Session Shell | 2/2 | Complete | 2026-03-17 |
 | 3. AI Main Path | 2/2 | Complete | 2026-03-17 |
 | 4. Adaptive Profiles | 2/2 | Complete | 2026-03-17 |
-| 5. Game Compatibility | 0/2 | Planned | - |
+| 5. Game Compatibility | 2/2 | Awaiting human verification | - |
 | 6. V1 Acceptance | 0/2 | Not started | - |

@@ -5,7 +5,7 @@
 See: .planning/PROJECT.md (updated 2026-03-16)
 
 **Core value:** Deliver a measurable, low-latency enhancement shell for selected legacy PC games on the user's RTX 4080M hardware.
-**Current focus:** Phase 5 planned; next step is executing compatibility work for the MVP target games on the current Ultra9 machine
+**Current focus:** Phase 5 implementation is complete; next step is real target-game validation on the current Ultra9 machine before COMP-01 can be closed honestly
 
 ## Current Position
 
@@ -14,9 +14,9 @@ See: .planning/PROJECT.md (updated 2026-03-16)
 **Total Phases:** 6
 **Current Plan:** 2
 **Total Plans in Phase:** 2
-**Status:** Ready to execute
+**Status:** Awaiting human verification
 **Last Activity:** 2026-03-17
-**Last Activity Description:** Planned Phase 5 with a compatibility profile catalog, repeatable compatibility probe, support-matrix generation, and honest Ultra9-vs-4080M validation lanes for the MVP target games.
+**Last Activity Description:** Executed both Phase 5 plans: compatibility profiles, compatibility probe, launcher hints, support matrix generation, and phase-level verification now exist, but real game installs are still needed before marking COMP-01 complete.
 **Progress:** 67%
 Progress bar: [#######---] 67% of currently planned work completed.
 
@@ -42,9 +42,9 @@ Progress bar: [#######---] 67% of currently planned work completed.
 
 ## Pending Todos
 
-- Execute `.planning/phases/05-game-compatibility/05-01-PLAN.md` and `.planning/phases/05-game-compatibility/05-02-PLAN.md`.
 - Install the real local binaries for `Icewind Dale II`, `Might and Magic VII`, and `Heroes IV`, then set `exe_path` and `working_dir` in `config/games.ini`.
-- Keep `dgVoodoo2` and `cnc-ddraw` available for manual validation when a compatibility hint or report recommends a wrapper fallback.
+- Run `defgame_compat_probe` for the three slow titles and regenerate `docs/COMPATIBILITY.md` with `--report-dir`.
+- Keep `TimeShift` in the current `diagnostic-only` lane until it is revalidated on the future `RTX 4080M` machine.
 
 ## Decisions Made
 
@@ -71,6 +71,6 @@ Progress bar: [#######---] 67% of currently planned work completed.
 
 ## Session
 
-**Last Date:** 2026-03-17 11:20
-**Stopped At:** Planned Phase 5 game compatibility; next step is `$gsd-execute-phase 5`.
+**Last Date:** 2026-03-17 11:55
+**Stopped At:** Executed Phase 5 automation; waiting for manual target-game validation before phase completion.
 **Resume File:** .planning/ROADMAP.md
