@@ -26,6 +26,37 @@ using capture::CaptureBackendKind;
 constexpr const char* kWindowClassName = "DefGameBaselineWindowClass";
 constexpr const char* kWindowTitle = "DefGame Baseline Output";
 
+std::string to_utf8(std::wstring_view value) {
+  if (value.empty()) {
+    return {};
+  }
+
+  const int required = WideCharToMultiByte(
+    CP_UTF8,
+    0,
+    value.data(),
+    static_cast<int>(value.size()),
+    nullptr,
+    0,
+    nullptr,
+    nullptr);
+  if (required <= 0) {
+    return {};
+  }
+
+  std::string output(static_cast<std::size_t>(required), '\0');
+  WideCharToMultiByte(
+    CP_UTF8,
+    0,
+    value.data(),
+    static_cast<int>(value.size()),
+    output.data(),
+    required,
+    nullptr,
+    nullptr);
+  return output;
+}
+
 LRESULT CALLBACK baseline_wnd_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
   switch (message) {
     case WM_CLOSE:
@@ -103,6 +134,9 @@ int RuntimeApp::run() {
   frame_metrics_ = std::make_unique<telemetry::FrameMetricsCollector>(120);
   metrics_overlay_ = std::make_unique<telemetry::MetricsOverlay>(L"DefGame Baseline Output");
 
+  log("session_file=" + to_utf8(config_.session_file_path));
+  log("session_game_id=" + config_.game_id);
+  log("session_profile_tier=" + config_.profile_tier);
   log("runtime_ready");
 
   std::uint64_t presented_frames = 0;
@@ -121,7 +155,7 @@ int RuntimeApp::run() {
 
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
       std::chrono::steady_clock::now() - start);
-    if (elapsed.count() >= config_.duration_ms) {
+    if (config_.duration_ms > 0 && elapsed.count() >= config_.duration_ms) {
       break;
     }
 

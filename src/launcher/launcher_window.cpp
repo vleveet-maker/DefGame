@@ -2,8 +2,13 @@
 
 #include <commctrl.h>
 
+#include <cstdlib>
+#include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <windows.h>
 
 namespace defgame::launcher {
 
@@ -83,6 +88,78 @@ int LauncherWindow::run() {
   return static_cast<int>(message.wParam);
 }
 
+void LauncherWindow::setRuntimeExePath(std::filesystem::path runtime_exe_path) {
+  runtime_exe_path_ = std::move(runtime_exe_path);
+}
+
+void LauncherWindow::setSessionReportPath(std::filesystem::path session_report_path) {
+  session_report_path_ = std::move(session_report_path);
+}
+
+bool LauncherWindow::selectGameById(std::wstring_view game_id) {
+  for (std::size_t index = 0; index < games_.size(); ++index) {
+    if (games_[index].id == game_id) {
+      SendMessageW(game_combo_, CB_SETCURSEL, static_cast<WPARAM>(index), 0);
+      updateStartButton();
+      return true;
+    }
+  }
+  return false;
+}
+
+bool LauncherWindow::selectAdapterByIndex(int adapter_index) {
+  if (adapter_index < 0 || adapter_index >= static_cast<int>(adapters_.size())) {
+    return false;
+  }
+  SendMessageW(device_combo_, CB_SETCURSEL, static_cast<WPARAM>(adapter_index), 0);
+  updateStartButton();
+  return true;
+}
+
+void LauncherWindow::setStylePrompt(std::wstring_view style_prompt) {
+  const std::wstring prompt(style_prompt);
+  SetWindowTextW(style_prompt_edit_, prompt.c_str());
+}
+
+bool LauncherWindow::startSession() {
+  const auto* game = selectedGame();
+  if (game == nullptr) {
+    updateStatusLabel(L"Select a game before launching.");
+    return false;
+  }
+
+  if (game->exe_path.empty()) {
+    updateStatusLabel(L"Selected game is missing exe_path.");
+    return false;
+  }
+
+  const auto* adapter = selectedAdapter();
+  if (adapter == nullptr) {
+    updateStatusLabel(L"Select a device profile before launching.");
+    return false;
+  }
+
+  if (runtime_exe_path_.empty()) {
+    updateStatusLabel(L"Runtime executable path is not configured.");
+    return false;
+  }
+
+  const auto request = buildLaunchRequest();
+  const auto session_path = activeSessionPath();
+  if (!session::WriteActiveSessionJson(request, session_path.wstring())) {
+    updateStatusLabel(L"Failed to write active-session.json.");
+    return false;
+  }
+
+  if (!orchestrator_.Launch(request, runtime_exe_path_.wstring(), session_report_path_.wstring())) {
+    updateStatusLabel(L"Session launch failed.");
+    return false;
+  }
+
+  updateStatusLabel(L"Session started.");
+  return true;
+}
+
 LauncherStateSnapshot LauncherWindow::snapshot() const {
   LauncherStateSnapshot state;
   state.game_count = games_.size();
@@ -101,6 +178,10 @@ LauncherStateSnapshot LauncherWindow::snapshot() const {
   }
 
   return state;
+}
+
+const session::SessionLaunchResult& LauncherWindow::lastLaunchResult() const {
+  return orchestrator_.last_result();
 }
 
 LRESULT CALLBACK LauncherWindow::StaticWndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -132,7 +213,7 @@ LRESULT LauncherWindow::handleMessage(UINT message, WPARAM wparam, LPARAM lparam
         return 0;
       }
       if (control_id == kStartButtonId && notify_code == BN_CLICKED) {
-        updateStatusLabel(L"Session launch will be wired in the next execution wave.");
+        startSession();
         return 0;
       }
       break;
@@ -322,6 +403,67 @@ int LauncherWindow::selectedAdapterIndex() const {
     return -1;
   }
   return static_cast<int>(SendMessageW(device_combo_, CB_GETITEMDATA, static_cast<WPARAM>(selection), 0));
+}
+
+const config::ConfiguredGame* LauncherWindow::selectedGame() const {
+  const int index = selectedGameIndex();
+  if (index < 0 || index >= static_cast<int>(games_.size())) {
+    return nullptr;
+  }
+  return &games_[static_cast<std::size_t>(index)];
+}
+
+const gpu::GpuAdapterEntry* LauncherWindow::selectedAdapter() const {
+  const int index = selectedAdapterIndex();
+  if (index < 0 || index >= static_cast<int>(adapters_.size())) {
+    return nullptr;
+  }
+  return &adapters_[static_cast<std::size_t>(index)];
+}
+
+std::wstring LauncherWindow::currentStylePrompt() const {
+  const int length = GetWindowTextLengthW(style_prompt_edit_);
+  std::wstring buffer(static_cast<std::size_t>(length + 1), L'\0');
+  if (length > 0) {
+    GetWindowTextW(style_prompt_edit_, buffer.data(), length + 1);
+  }
+  buffer.resize(static_cast<std::size_t>(length));
+  return buffer;
+}
+
+std::filesystem::path LauncherWindow::activeSessionPath() const {
+  if (!runtime_exe_path_.empty()) {
+    return runtime_exe_path_.parent_path().parent_path() / "session" / "active-session.json";
+  }
+
+  std::wstring module_path(MAX_PATH, L'\0');
+  const DWORD written = GetModuleFileNameW(nullptr, module_path.data(), static_cast<DWORD>(module_path.size()));
+  module_path.resize(written);
+  return std::filesystem::path(module_path).parent_path().parent_path() / "session" / "active-session.json";
+}
+
+session::SessionLaunchRequest LauncherWindow::buildLaunchRequest() const {
+  session::SessionLaunchRequest request;
+
+  const auto* game = selectedGame();
+  if (game != nullptr) {
+    request.game_id = game->id;
+    request.game_title = game->display_name;
+    request.exe_path = game->exe_path;
+    request.working_dir = game->working_dir;
+    request.launch_args = game->launch_args;
+    request.capture_source = game->capture_source.empty() ? L"desktop" : game->capture_source;
+    request.backend = game->preferred_backend.empty() ? L"auto" : game->preferred_backend;
+  }
+
+  const auto* adapter = selectedAdapter();
+  if (adapter != nullptr) {
+    request.gpu_display_name = adapter->display_name;
+    request.gpu_quality_tier = adapter->quality_tier;
+  }
+
+  request.style_prompt = currentStylePrompt();
+  return request;
 }
 
 }  // namespace defgame::launcher

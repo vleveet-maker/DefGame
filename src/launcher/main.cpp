@@ -17,6 +17,11 @@ namespace {
 struct LauncherOptions {
   std::filesystem::path catalog_file;
   std::filesystem::path smoke_dump_state;
+  std::wstring auto_start_game_id;
+  int adapter_index{0};
+  bool adapter_index_explicit{false};
+  std::wstring style_prompt;
+  std::filesystem::path session_report;
 };
 
 std::filesystem::path module_directory() {
@@ -33,6 +38,14 @@ std::filesystem::path default_catalog_path() {
     return candidate;
   }
   return std::filesystem::current_path() / "config" / "games.ini";
+}
+
+std::filesystem::path default_runtime_path() {
+  return module_directory() / "defgame_app.exe";
+}
+
+std::filesystem::path default_session_report_path() {
+  return module_directory().parent_path() / "session" / "last-session-report.json";
 }
 
 std::string to_utf8(const std::wstring& value) {
@@ -102,7 +115,9 @@ bool write_smoke_dump(
 }
 
 void print_usage() {
-  std::wcerr << L"Usage: defgame_launcher [--catalog-file <path>] [--smoke-dump-state <path>]\n";
+  std::wcerr << L"Usage: defgame_launcher [--catalog-file <path>] [--smoke-dump-state <path>] "
+                L"[--auto-start <game-id>] [--adapter-index <n>] [--style-prompt <text>] "
+                L"[--session-report <path>]\n";
 }
 
 std::optional<LauncherOptions> parse_args(int argc, wchar_t** argv) {
@@ -133,6 +148,31 @@ std::optional<LauncherOptions> parse_args(int argc, wchar_t** argv) {
         return std::nullopt;
       }
       options.smoke_dump_state = std::filesystem::path(*value);
+    } else if (arg == L"--auto-start") {
+      const auto value = require_value(L"--auto-start");
+      if (!value) {
+        return std::nullopt;
+      }
+      options.auto_start_game_id = std::wstring(*value);
+    } else if (arg == L"--adapter-index") {
+      const auto value = require_value(L"--adapter-index");
+      if (!value) {
+        return std::nullopt;
+      }
+      options.adapter_index = std::stoi(std::wstring(*value));
+      options.adapter_index_explicit = true;
+    } else if (arg == L"--style-prompt") {
+      const auto value = require_value(L"--style-prompt");
+      if (!value) {
+        return std::nullopt;
+      }
+      options.style_prompt = std::wstring(*value);
+    } else if (arg == L"--session-report") {
+      const auto value = require_value(L"--session-report");
+      if (!value) {
+        return std::nullopt;
+      }
+      options.session_report = std::filesystem::path(*value);
     } else {
       std::wcerr << L"Unknown argument: " << arg << L'\n';
       return std::nullopt;
@@ -155,10 +195,15 @@ int wmain(int argc, wchar_t** argv) {
   auto adapters = defgame::gpu::LoadGpuAdapterEntries();
 
   defgame::launcher::LauncherWindow window(std::move(games), std::move(adapters));
-  if (!window.initialize(GetModuleHandleW(nullptr), options->smoke_dump_state.empty())) {
+  const bool show_window = options->smoke_dump_state.empty() && options->auto_start_game_id.empty();
+  if (!window.initialize(GetModuleHandleW(nullptr), show_window)) {
     std::wcerr << L"Failed to initialize launcher window.\n";
     return EXIT_FAILURE;
   }
+
+  window.setRuntimeExePath(default_runtime_path());
+  window.setSessionReportPath(
+    options->session_report.empty() ? default_session_report_path() : options->session_report);
 
   if (!options->smoke_dump_state.empty()) {
     if (!write_smoke_dump(options->smoke_dump_state, window.snapshot())) {
@@ -166,6 +211,21 @@ int wmain(int argc, wchar_t** argv) {
       return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;
+  }
+
+  if (!options->auto_start_game_id.empty()) {
+    if (!window.selectGameById(options->auto_start_game_id)) {
+      std::wcerr << L"Unable to find game id: " << options->auto_start_game_id << L'\n';
+      return EXIT_FAILURE;
+    }
+    if (options->adapter_index_explicit && !window.selectAdapterByIndex(options->adapter_index)) {
+      std::wcerr << L"Unable to select adapter index: " << options->adapter_index << L'\n';
+      return EXIT_FAILURE;
+    }
+    if (!options->style_prompt.empty()) {
+      window.setStylePrompt(options->style_prompt);
+    }
+    return window.startSession() ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
   return window.run();

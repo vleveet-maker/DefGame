@@ -1,0 +1,318 @@
+#include "session/session_orchestrator.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include <windows.h>
+
+namespace defgame::session {
+
+namespace {
+
+std::string to_utf8(std::wstring_view value) {
+  if (value.empty()) {
+    return {};
+  }
+
+  const int required = WideCharToMultiByte(
+    CP_UTF8,
+    0,
+    value.data(),
+    static_cast<int>(value.size()),
+    nullptr,
+    0,
+    nullptr,
+    nullptr);
+  if (required <= 0) {
+    return {};
+  }
+
+  std::string output(static_cast<std::size_t>(required), '\0');
+  WideCharToMultiByte(
+    CP_UTF8,
+    0,
+    value.data(),
+    static_cast<int>(value.size()),
+    output.data(),
+    required,
+    nullptr,
+    nullptr);
+  return output;
+}
+
+std::string escape_json(const std::string& value) {
+  std::string escaped;
+  escaped.reserve(value.size());
+  for (const char character : value) {
+    switch (character) {
+      case '\\':
+        escaped += "\\\\";
+        break;
+      case '"':
+        escaped += "\\\"";
+        break;
+      case '\n':
+        escaped += "\\n";
+        break;
+      case '\r':
+        escaped += "\\r";
+        break;
+      case '\t':
+        escaped += "\\t";
+        break;
+      default:
+        escaped += character;
+        break;
+    }
+  }
+  return escaped;
+}
+
+std::wstring quote_argument(std::wstring_view value) {
+  if (value.empty()) {
+    return L"\"\"";
+  }
+
+  if (value.find_first_of(L" \t\"") == std::wstring_view::npos) {
+    return std::wstring(value);
+  }
+
+  std::wstring quoted;
+  quoted.push_back(L'"');
+  std::size_t backslash_count = 0;
+  for (const wchar_t character : value) {
+    if (character == L'\\') {
+      ++backslash_count;
+      continue;
+    }
+
+    if (character == L'"') {
+      quoted.append(backslash_count * 2 + 1, L'\\');
+      quoted.push_back(L'"');
+      backslash_count = 0;
+      continue;
+    }
+
+    if (backslash_count > 0) {
+      quoted.append(backslash_count, L'\\');
+      backslash_count = 0;
+    }
+    quoted.push_back(character);
+  }
+
+  if (backslash_count > 0) {
+    quoted.append(backslash_count * 2, L'\\');
+  }
+  quoted.push_back(L'"');
+  return quoted;
+}
+
+std::wstring default_working_directory(const SessionLaunchRequest& request) {
+  if (!request.working_dir.empty()) {
+    return request.working_dir;
+  }
+  return std::filesystem::path(request.exe_path).parent_path().wstring();
+}
+
+std::filesystem::path active_session_path_for(std::wstring_view runtime_exe_path) {
+  const std::filesystem::path runtime_path{std::wstring(runtime_exe_path)};
+  return runtime_path.parent_path().parent_path() / "session" / "active-session.json";
+}
+
+std::wstring build_game_command_line(const SessionLaunchRequest& request) {
+  std::wstring command_line = quote_argument(request.exe_path);
+  if (!request.launch_args.empty()) {
+    command_line += L" ";
+    command_line += request.launch_args;
+  }
+  return command_line;
+}
+
+std::wstring build_runtime_command_line(
+  std::wstring_view runtime_exe_path,
+  std::wstring_view session_file_path,
+  const SessionLaunchRequest& request) {
+  std::wstring command_line = quote_argument(runtime_exe_path);
+  command_line += L" --source ";
+  command_line += quote_argument(request.capture_source.empty() ? L"desktop" : request.capture_source);
+  command_line += L" --backend ";
+  command_line += quote_argument(request.backend.empty() ? L"auto" : request.backend);
+  command_line += L" --duration-ms 0 --metrics-overlay on";
+  command_line += L" --session-file ";
+  command_line += quote_argument(session_file_path);
+  command_line += L" --game-id ";
+  command_line += quote_argument(request.game_id);
+  command_line += L" --profile-tier ";
+  command_line += quote_argument(request.gpu_quality_tier);
+  command_line += L" --style-prompt ";
+  command_line += quote_argument(request.style_prompt);
+  return command_line;
+}
+
+bool launch_process(
+  const std::wstring& application_path,
+  std::wstring command_line,
+  const std::wstring& working_directory,
+  PROCESS_INFORMATION& process_information) {
+  STARTUPINFOW startup_info{};
+  startup_info.cb = sizeof(startup_info);
+
+  command_line.push_back(L'\0');
+  ZeroMemory(&process_information, sizeof(process_information));
+
+  return CreateProcessW(
+           application_path.c_str(),
+           command_line.data(),
+           nullptr,
+           nullptr,
+           FALSE,
+           0,
+           nullptr,
+           working_directory.empty() ? nullptr : working_directory.c_str(),
+           &startup_info,
+           &process_information) == TRUE;
+}
+
+}  // namespace
+
+SessionOrchestrator::SessionOrchestrator() = default;
+
+SessionOrchestrator::~SessionOrchestrator() {
+  if (job_handle_ != nullptr) {
+    CloseHandle(job_handle_);
+    job_handle_ = nullptr;
+  }
+}
+
+bool SessionOrchestrator::Launch(
+  const SessionLaunchRequest& request,
+  std::wstring_view runtime_exe_path,
+  std::wstring_view session_report_path) {
+  last_result_ = {};
+  last_result_.session_file = active_session_path_for(runtime_exe_path).wstring();
+  last_result_.launched_game_id = request.game_id;
+  last_result_.launched_quality_tier = request.gpu_quality_tier;
+  last_result_.style_prompt = request.style_prompt;
+
+  if (!ensure_job_object()) {
+    (void)write_session_report(session_report_path);
+    return false;
+  }
+
+  PROCESS_INFORMATION game_process{};
+  const std::wstring game_working_directory = default_working_directory(request);
+  if (!launch_process(request.exe_path, build_game_command_line(request), game_working_directory, game_process)) {
+    (void)write_session_report(session_report_path);
+    return false;
+  }
+
+  if (!assign_to_job(game_process.hProcess)) {
+    TerminateProcess(game_process.hProcess, EXIT_FAILURE);
+    CloseHandle(game_process.hThread);
+    CloseHandle(game_process.hProcess);
+    (void)write_session_report(session_report_path);
+    return false;
+  }
+
+  last_result_.game_pid = game_process.dwProcessId;
+  CloseHandle(game_process.hThread);
+
+  PROCESS_INFORMATION runtime_process{};
+  const std::wstring runtime_path(runtime_exe_path);
+  const std::wstring runtime_working_directory = std::filesystem::path(runtime_path).parent_path().wstring();
+  if (!launch_process(
+        runtime_path,
+        build_runtime_command_line(runtime_path, last_result_.session_file, request),
+        runtime_working_directory,
+        runtime_process)) {
+    TerminateProcess(game_process.hProcess, EXIT_FAILURE);
+    CloseHandle(game_process.hProcess);
+    (void)write_session_report(session_report_path);
+    return false;
+  }
+
+  if (!assign_to_job(runtime_process.hProcess)) {
+    TerminateProcess(runtime_process.hProcess, EXIT_FAILURE);
+    TerminateProcess(game_process.hProcess, EXIT_FAILURE);
+    CloseHandle(runtime_process.hThread);
+    CloseHandle(runtime_process.hProcess);
+    CloseHandle(game_process.hProcess);
+    (void)write_session_report(session_report_path);
+    return false;
+  }
+
+  last_result_.runtime_pid = runtime_process.dwProcessId;
+  last_result_.session_started = true;
+
+  CloseHandle(runtime_process.hThread);
+  CloseHandle(runtime_process.hProcess);
+  CloseHandle(game_process.hProcess);
+
+  (void)write_session_report(session_report_path);
+  return true;
+}
+
+const SessionLaunchResult& SessionOrchestrator::last_result() const {
+  return last_result_;
+}
+
+bool SessionOrchestrator::ensure_job_object() {
+  if (job_handle_ != nullptr) {
+    return true;
+  }
+
+  job_handle_ = CreateJobObjectW(nullptr, nullptr);
+  if (job_handle_ == nullptr) {
+    return false;
+  }
+
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+  limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+  if (!SetInformationJobObject(
+        job_handle_,
+        JobObjectExtendedLimitInformation,
+        &limits,
+        sizeof(limits))) {
+    CloseHandle(job_handle_);
+    job_handle_ = nullptr;
+    return false;
+  }
+
+  return true;
+}
+
+bool SessionOrchestrator::assign_to_job(HANDLE process_handle) const {
+  return job_handle_ != nullptr && AssignProcessToJobObject(job_handle_, process_handle) == TRUE;
+}
+
+bool SessionOrchestrator::write_session_report(std::wstring_view session_report_path) const {
+  if (session_report_path.empty()) {
+    return true;
+  }
+
+  const std::filesystem::path output_path{std::wstring(session_report_path)};
+  if (output_path.has_parent_path()) {
+    std::filesystem::create_directories(output_path.parent_path());
+  }
+
+  std::ofstream stream(output_path, std::ios::trunc);
+  if (!stream.is_open()) {
+    return false;
+  }
+
+  stream << "{\n"
+         << "  \"session_started\": " << (last_result_.session_started ? "true" : "false") << ",\n"
+         << "  \"game_pid\": " << last_result_.game_pid << ",\n"
+         << "  \"runtime_pid\": " << last_result_.runtime_pid << ",\n"
+         << "  \"session_file\": \"" << escape_json(to_utf8(last_result_.session_file)) << "\",\n"
+         << "  \"launched_game_id\": \"" << escape_json(to_utf8(last_result_.launched_game_id)) << "\",\n"
+         << "  \"launched_quality_tier\": \""
+         << escape_json(to_utf8(last_result_.launched_quality_tier)) << "\",\n"
+         << "  \"style_prompt\": \"" << escape_json(to_utf8(last_result_.style_prompt)) << "\"\n"
+         << "}\n";
+  return stream.good();
+}
+
+}  // namespace defgame::session

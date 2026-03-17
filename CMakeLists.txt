@@ -60,11 +60,14 @@ add_executable(defgame_launcher
   src/launcher/launcher_window.cpp
   src/config/game_catalog.cpp
   src/gpu/adapter_catalog.cpp
+  src/session/session_request.cpp
+  src/session/session_orchestrator.cpp
 )
 
 target_include_directories(defgame_launcher PRIVATE src)
 target_compile_definitions(defgame_launcher PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_link_libraries(defgame_launcher PRIVATE dxgi comctl32 windowsapp)
+add_dependencies(defgame_launcher defgame_app)
 
 add_executable(smoke_session_shell_boot
   tests/smoke/session_shell_boot_smoke.cpp
@@ -75,3 +78,21 @@ target_compile_definitions(smoke_session_shell_boot PRIVATE WIN32_LEAN_AND_MEAN 
 
 add_test(NAME smoke_session_shell_boot COMMAND smoke_session_shell_boot)
 set_tests_properties(smoke_session_shell_boot PROPERTIES LABELS "smoke;phase2")
+
+add_executable(fake_game_fixture
+  tests/fixtures/fake_game.cpp
+)
+
+target_include_directories(fake_game_fixture PRIVATE src)
+target_compile_definitions(fake_game_fixture PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+add_executable(smoke_session_launch
+  tests/smoke/session_launch_smoke.cpp
+)
+
+target_include_directories(smoke_session_launch PRIVATE src)
+target_compile_definitions(smoke_session_launch PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+add_dependencies(smoke_session_launch defgame_launcher fake_game_fixture)
+
+add_test(NAME smoke_session_launch COMMAND smoke_session_launch)
+set_tests_properties(smoke_session_launch PROPERTIES LABELS "smoke;phase2")

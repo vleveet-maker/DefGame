@@ -31,6 +31,10 @@ struct RuntimeConfig {
   std::uint32_t frame_limit{0};
   std::uint32_t warmup_frames{0};
   std::string report_json_path{};
+  std::string game_id{};
+  std::string profile_tier{};
+  std::string style_prompt{};
+  std::wstring session_file_path{};
 };
 
 class RuntimeApp {

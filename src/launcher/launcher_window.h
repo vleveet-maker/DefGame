@@ -8,6 +8,8 @@
 
 #include "config/game_catalog.h"
 #include "gpu/adapter_catalog.h"
+#include "session/session_orchestrator.h"
+#include "session/session_request.h"
 
 namespace defgame::launcher {
 
@@ -29,8 +31,15 @@ public:
 
   bool initialize(HINSTANCE instance, bool show_window);
   int run();
+  void setRuntimeExePath(std::filesystem::path runtime_exe_path);
+  void setSessionReportPath(std::filesystem::path session_report_path);
+  bool selectGameById(std::wstring_view game_id);
+  bool selectAdapterByIndex(int adapter_index);
+  void setStylePrompt(std::wstring_view style_prompt);
+  bool startSession();
 
   [[nodiscard]] LauncherStateSnapshot snapshot() const;
+  [[nodiscard]] const session::SessionLaunchResult& lastLaunchResult() const;
 
 private:
   static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
@@ -41,6 +50,11 @@ private:
   void updateStatusLabel(const std::wstring& text);
   int selectedGameIndex() const;
   int selectedAdapterIndex() const;
+  [[nodiscard]] const config::ConfiguredGame* selectedGame() const;
+  [[nodiscard]] const gpu::GpuAdapterEntry* selectedAdapter() const;
+  [[nodiscard]] std::wstring currentStylePrompt() const;
+  [[nodiscard]] std::filesystem::path activeSessionPath() const;
+  [[nodiscard]] session::SessionLaunchRequest buildLaunchRequest() const;
 
   HINSTANCE instance_{nullptr};
   HWND window_handle_{nullptr};
@@ -51,6 +65,9 @@ private:
   HWND start_button_{nullptr};
   std::vector<config::ConfiguredGame> games_;
   std::vector<gpu::GpuAdapterEntry> adapters_;
+  std::filesystem::path runtime_exe_path_;
+  std::filesystem::path session_report_path_;
+  session::SessionOrchestrator orchestrator_{};
 };
 
 }  // namespace defgame::launcher
