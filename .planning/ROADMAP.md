@@ -85,7 +85,7 @@ Plans:
   1. Как минимум 2-3 игры из целевого списка проходят launch/capture/present cycle без критических срывов
   2. Для поддерживаемых игр определены working presets и documented quirks
   3. Поддержка не основана на ручном "магическом" запуске - flow повторяем
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
 - [ ] 05-01: Проверить и стабилизировать target games
@@ -116,5 +116,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 2. Session Shell | 2/2 | Complete | 2026-03-17 |
 | 3. AI Main Path | 2/2 | Complete | 2026-03-17 |
 | 4. Adaptive Profiles | 2/2 | Complete | 2026-03-17 |
-| 5. Game Compatibility | 0/2 | Not started | - |
+| 5. Game Compatibility | 0/2 | Planned | - |
 | 6. V1 Acceptance | 0/2 | Not started | - |

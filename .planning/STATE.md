@@ -5,18 +5,18 @@
 See: .planning/PROJECT.md (updated 2026-03-16)
 
 **Core value:** Deliver a measurable, low-latency enhancement shell for selected legacy PC games on the user's RTX 4080M hardware.
-**Current focus:** Phase 4 complete; next step is planning compatibility work for target games
+**Current focus:** Phase 5 planned; next step is executing compatibility work for the MVP target games on the current Ultra9 machine
 
 ## Current Position
 
 **Current Phase:** 5
 **Current Phase Name:** Game Compatibility
 **Total Phases:** 6
-**Current Plan:** 0
-**Total Plans in Phase:** 0
-**Status:** Ready to plan
+**Current Plan:** 2
+**Total Plans in Phase:** 2
+**Status:** Ready to execute
 **Last Activity:** 2026-03-17
-**Last Activity Description:** Executed Phase 4 with an adaptive resolver, launcher/session integration, telemetry-aware downgrade behavior, and end-to-end adaptive smoke coverage tailored to the current Ultra9 CPU-functional environment.
+**Last Activity Description:** Planned Phase 5 with a compatibility profile catalog, repeatable compatibility probe, support-matrix generation, and honest Ultra9-vs-4080M validation lanes for the MVP target games.
 **Progress:** 67%
 Progress bar: [#######---] 67% of currently planned work completed.
 
@@ -42,9 +42,9 @@ Progress bar: [#######---] 67% of currently planned work completed.
 
 ## Pending Todos
 
-- Plan `.planning/phases/05-game-compatibility/` around the first playable target games.
-- Manually sanity-check launcher wording on the current Ultra9 machine for a slow game and a fast game.
-- Validate real local model artifacts on the RTX 4080M and Ultra9 machines before Phase 5 compatibility work.
+- Execute `.planning/phases/05-game-compatibility/05-01-PLAN.md` and `.planning/phases/05-game-compatibility/05-02-PLAN.md`.
+- Install the real local binaries for `Icewind Dale II`, `Might and Magic VII`, and `Heroes IV`, then set `exe_path` and `working_dir` in `config/games.ini`.
+- Keep `dgVoodoo2` and `cnc-ddraw` available for manual validation when a compatibility hint or report recommends a wrapper fallback.
 
 ## Decisions Made
 
@@ -71,6 +71,6 @@ Progress bar: [#######---] 67% of currently planned work completed.
 
 ## Session
 
-**Last Date:** 2026-03-17 10:35
-**Stopped At:** Completed Phase 4 adaptive profiles; next step is `$gsd-plan-phase 5`.
+**Last Date:** 2026-03-17 11:20
+**Stopped At:** Planned Phase 5 game compatibility; next step is `$gsd-execute-phase 5`.
 **Resume File:** .planning/ROADMAP.md
