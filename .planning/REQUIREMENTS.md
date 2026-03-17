@@ -9,9 +9,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Session
 
-- [ ] **SESS-01**: User can choose a configured target game and launch it through DefGame
-- [ ] **SESS-02**: User can choose the active GPU/device profile before the session starts
-- [ ] **SESS-03**: User can enter a short free-form visual style prompt before launching the session
+- [x] **SESS-01**: User can choose a configured target game and launch it through DefGame
+- [x] **SESS-02**: User can choose the active GPU/device profile before the session starts
+- [x] **SESS-03**: User can enter a short free-form visual style prompt before launching the session
 
 ### Pipeline
 
@@ -68,9 +68,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | PIPE-01 | Phase 1 | Complete |
 | ADAPT-03 | Phase 1 | Complete |
-| SESS-01 | Phase 2 | Pending |
-| SESS-02 | Phase 2 | Pending |
-| SESS-03 | Phase 2 | Pending |
+| SESS-01 | Phase 2 | Complete |
+| SESS-02 | Phase 2 | Complete |
+| SESS-03 | Phase 2 | Complete |
 | PIPE-02 | Phase 3 | Pending |
 | PIPE-03 | Phase 3 | Pending |
 | ADAPT-01 | Phase 4 | Pending |
@@ -85,4 +85,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-16*
-*Last updated: 2026-03-16 after Phase 1 execution*
+*Last updated: 2026-03-17 after Phase 2 execution*

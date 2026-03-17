@@ -13,7 +13,7 @@ DefGame starts as a latency-first MVP: сначала мы доказываем,
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Baseline Capture** - Собрать baseline capture/present loop и telemetry без тяжелой AI-магии (completed 2026-03-16)
-- [ ] **Phase 2: Session Shell** - Добавить launcher flow с выбором игры, GPU и style prompt
+- [x] **Phase 2: Session Shell** - Добавить launcher flow с выбором игры, GPU и style prompt (completed 2026-03-17)
 - [ ] **Phase 3: AI Main Path** - Подключить one-step enhancement и выводить результат на основной экран
 - [ ] **Phase 4: Adaptive Profiles** - Научить систему менять quality по GPU и типу игры
 - [ ] **Phase 5: Game Compatibility** - Довести выбранные target games до стабильных игровых сессий
@@ -43,11 +43,11 @@ Plans:
   1. Пользователь может выбрать игру из конфигурации DefGame и запустить ее через оболочку
   2. Перед стартом пользователь может выбрать GPU/profile tier
   3. Перед стартом пользователь может ввести короткий свободный style prompt
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 02-01: Сделать launcher/session UI
-- [ ] 02-02: Подключить session orchestration и profile loading
+- [x] 02-01: Сделать launcher/session UI
+- [x] 02-02: Подключить session orchestration и profile loading
 
 ### Phase 3: AI Main Path
 **Goal**: Подключить легкий AI enhancement path и безопасный fallback для main-screen output
@@ -113,7 +113,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Baseline Capture | 2/2 | Complete   | 2026-03-16 |
-| 2. Session Shell | 0/2 | Not started | - |
+| 2. Session Shell | 2/2 | Complete | 2026-03-17 |
 | 3. AI Main Path | 0/2 | Not started | - |
 | 4. Adaptive Profiles | 0/2 | Not started | - |
 | 5. Game Compatibility | 0/2 | Not started | - |
