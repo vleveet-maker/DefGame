@@ -232,11 +232,19 @@ bool SessionOrchestrator::Launch(
   last_result_.effective_pipeline_mode = request.effective_pipeline_mode;
   last_result_.effective_provider = request.effective_provider;
   last_result_.effective_profile_tier = request.effective_profile_tier;
+  last_result_.compatibility_profile_id = request.compatibility_profile_id;
+  last_result_.support_tier = request.support_tier;
+  last_result_.validation_lane = request.validation_lane;
+  last_result_.wrapper_hint = request.wrapper_hint;
+  last_result_.notes_slug = request.notes_slug;
+  last_result_.compatibility_evidence_path = request.compatibility_evidence_path;
   last_result_.override_mode = request.override_mode;
   last_result_.adaptive_reason = request.adaptive_reason;
   last_result_.style_prompt = request.style_prompt;
+  last_result_.failure_reason.clear();
 
   if (!ensure_job_object()) {
+    last_result_.failure_reason = L"job_object_unavailable";
     (void)write_session_report(session_report_path);
     return false;
   }
@@ -244,11 +252,13 @@ bool SessionOrchestrator::Launch(
   PROCESS_INFORMATION game_process{};
   const std::wstring game_working_directory = default_working_directory(request);
   if (!launch_process(request.exe_path, build_game_command_line(request), game_working_directory, game_process)) {
+    last_result_.failure_reason = L"game_launch_failed";
     (void)write_session_report(session_report_path);
     return false;
   }
 
   if (!assign_to_job(game_process.hProcess)) {
+    last_result_.failure_reason = L"game_assign_job_failed";
     TerminateProcess(game_process.hProcess, EXIT_FAILURE);
     CloseHandle(game_process.hThread);
     CloseHandle(game_process.hProcess);
@@ -267,6 +277,7 @@ bool SessionOrchestrator::Launch(
         build_runtime_command_line(runtime_path, last_result_.session_file, request),
         runtime_working_directory,
         runtime_process)) {
+    last_result_.failure_reason = L"runtime_launch_failed";
     TerminateProcess(game_process.hProcess, EXIT_FAILURE);
     CloseHandle(game_process.hProcess);
     (void)write_session_report(session_report_path);
@@ -274,6 +285,7 @@ bool SessionOrchestrator::Launch(
   }
 
   if (!assign_to_job(runtime_process.hProcess)) {
+    last_result_.failure_reason = L"runtime_assign_job_failed";
     TerminateProcess(runtime_process.hProcess, EXIT_FAILURE);
     TerminateProcess(game_process.hProcess, EXIT_FAILURE);
     CloseHandle(runtime_process.hThread);
@@ -356,9 +368,18 @@ bool SessionOrchestrator::write_session_report(std::wstring_view session_report_
          << "  \"effective_provider\": \"" << escape_json(to_utf8(last_result_.effective_provider)) << "\",\n"
          << "  \"effective_profile_tier\": \""
          << escape_json(to_utf8(last_result_.effective_profile_tier)) << "\",\n"
+         << "  \"compatibility_profile_id\": \""
+         << escape_json(to_utf8(last_result_.compatibility_profile_id)) << "\",\n"
+         << "  \"support_tier\": \"" << escape_json(to_utf8(last_result_.support_tier)) << "\",\n"
+         << "  \"validation_lane\": \"" << escape_json(to_utf8(last_result_.validation_lane)) << "\",\n"
+         << "  \"wrapper_hint\": \"" << escape_json(to_utf8(last_result_.wrapper_hint)) << "\",\n"
+         << "  \"notes_slug\": \"" << escape_json(to_utf8(last_result_.notes_slug)) << "\",\n"
+         << "  \"compatibility_evidence_path\": \""
+         << escape_json(to_utf8(last_result_.compatibility_evidence_path)) << "\",\n"
          << "  \"override_mode\": \"" << escape_json(to_utf8(last_result_.override_mode)) << "\",\n"
          << "  \"adaptive_reason\": \"" << escape_json(to_utf8(last_result_.adaptive_reason)) << "\",\n"
-         << "  \"style_prompt\": \"" << escape_json(to_utf8(last_result_.style_prompt)) << "\"\n"
+         << "  \"style_prompt\": \"" << escape_json(to_utf8(last_result_.style_prompt)) << "\",\n"
+         << "  \"failure_reason\": \"" << escape_json(to_utf8(last_result_.failure_reason)) << "\"\n"
          << "}\n";
   return stream.good();
 }

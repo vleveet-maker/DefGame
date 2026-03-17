@@ -19,6 +19,12 @@ struct SessionLaunchRequest {
   std::wstring effective_pipeline_mode;
   std::wstring effective_provider;
   std::wstring effective_profile_tier;
+  std::wstring compatibility_profile_id;
+  std::wstring support_tier;
+  std::wstring validation_lane;
+  std::wstring wrapper_hint;
+  std::wstring notes_slug;
+  std::wstring compatibility_evidence_path;
   std::wstring adaptive_reason;
   std::wstring adaptive_source;
   bool allow_runtime_downgrade{false};
