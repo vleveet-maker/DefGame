@@ -65,3 +65,13 @@ add_executable(defgame_launcher
 target_include_directories(defgame_launcher PRIVATE src)
 target_compile_definitions(defgame_launcher PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_link_libraries(defgame_launcher PRIVATE dxgi comctl32 windowsapp)
+
+add_executable(smoke_session_shell_boot
+  tests/smoke/session_shell_boot_smoke.cpp
+)
+
+target_include_directories(smoke_session_shell_boot PRIVATE src)
+target_compile_definitions(smoke_session_shell_boot PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+add_test(NAME smoke_session_shell_boot COMMAND smoke_session_shell_boot)
+set_tests_properties(smoke_session_shell_boot PROPERTIES LABELS "smoke;phase2")
