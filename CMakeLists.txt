@@ -54,3 +54,14 @@ add_executable(defgame_benchmark
 target_include_directories(defgame_benchmark PRIVATE src)
 target_compile_definitions(defgame_benchmark PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_link_libraries(defgame_benchmark PRIVATE d3d11 dxgi windowsapp)
+
+add_executable(defgame_launcher
+  src/launcher/main.cpp
+  src/launcher/launcher_window.cpp
+  src/config/game_catalog.cpp
+  src/gpu/adapter_catalog.cpp
+)
+
+target_include_directories(defgame_launcher PRIVATE src)
+target_compile_definitions(defgame_launcher PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+target_link_libraries(defgame_launcher PRIVATE dxgi comctl32 windowsapp)
