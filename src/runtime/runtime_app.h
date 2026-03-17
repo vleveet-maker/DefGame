@@ -22,6 +22,11 @@ class FrameMetricsCollector;
 class MetricsOverlay;
 }
 
+namespace inference {
+class AiPipeline;
+struct PipelineState;
+}
+
 struct RuntimeConfig {
   std::string source{"desktop"};
   std::string backend{"auto"};
@@ -35,6 +40,9 @@ struct RuntimeConfig {
   std::string profile_tier{};
   std::string style_prompt{};
   std::wstring session_file_path{};
+  std::string pipeline_mode{"baseline"};
+  std::string provider{"auto"};
+  std::wstring inference_config_path{};
 };
 
 class RuntimeApp {
@@ -58,6 +66,7 @@ private:
   std::unique_ptr<presentation::Presenter> presenter_;
   std::unique_ptr<telemetry::FrameMetricsCollector> frame_metrics_;
   std::unique_ptr<telemetry::MetricsOverlay> metrics_overlay_;
+  std::unique_ptr<inference::AiPipeline> ai_pipeline_;
   std::string active_backend_label_{"unknown"};
   std::string active_latency_mode_{};
 };

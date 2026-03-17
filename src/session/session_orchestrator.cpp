@@ -121,6 +121,16 @@ std::filesystem::path active_session_path_for(std::wstring_view runtime_exe_path
   return runtime_path.parent_path().parent_path() / "session" / "active-session.json";
 }
 
+std::filesystem::path inference_config_path_for(std::wstring_view runtime_exe_path) {
+  const std::filesystem::path runtime_path{std::wstring(runtime_exe_path)};
+  const auto exe_dir = runtime_path.parent_path();
+  const auto project_root_candidate = exe_dir.parent_path().parent_path() / "config" / "inference_profiles.ini";
+  if (std::filesystem::exists(project_root_candidate)) {
+    return project_root_candidate;
+  }
+  return exe_dir.parent_path() / "config" / "inference_profiles.ini";
+}
+
 std::wstring build_game_command_line(const SessionLaunchRequest& request) {
   std::wstring command_line = quote_argument(request.exe_path);
   if (!request.launch_args.empty()) {
@@ -134,12 +144,16 @@ std::wstring build_runtime_command_line(
   std::wstring_view runtime_exe_path,
   std::wstring_view session_file_path,
   const SessionLaunchRequest& request) {
+  const std::wstring inference_config_path = inference_config_path_for(runtime_exe_path).wstring();
   std::wstring command_line = quote_argument(runtime_exe_path);
   command_line += L" --source ";
   command_line += quote_argument(request.capture_source.empty() ? L"desktop" : request.capture_source);
   command_line += L" --backend ";
   command_line += quote_argument(request.backend.empty() ? L"auto" : request.backend);
   command_line += L" --duration-ms 0 --metrics-overlay on";
+  command_line += L" --pipeline ai --provider auto";
+  command_line += L" --inference-config ";
+  command_line += quote_argument(inference_config_path);
   command_line += L" --session-file ";
   command_line += quote_argument(session_file_path);
   command_line += L" --game-id ";

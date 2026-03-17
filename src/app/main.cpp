@@ -1,6 +1,7 @@
 #include "runtime/runtime_app.h"
 
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -43,10 +44,28 @@ std::string to_utf8(std::wstring_view value) {
   return output;
 }
 
+std::filesystem::path module_directory() {
+  std::wstring buffer(MAX_PATH, L'\0');
+  const DWORD written = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+  buffer.resize(written);
+  return std::filesystem::path(buffer).parent_path();
+}
+
+std::filesystem::path default_inference_config_path() {
+  const auto exe_dir = module_directory();
+  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "inference_profiles.ini";
+  if (std::filesystem::exists(candidate)) {
+    return candidate;
+  }
+  return std::filesystem::current_path() / "config" / "inference_profiles.ini";
+}
+
 void print_usage() {
   std::wcerr << L"Usage: defgame_app --source test-window|desktop --backend auto|wgc|dxgi "
                 L"--duration-ms <int> [--metrics-overlay on|off] [--session-file <path>] "
-                L"[--game-id <id>] [--profile-tier <tier>] [--style-prompt <text>]\n";
+                L"[--game-id <id>] [--profile-tier <tier>] [--style-prompt <text>] "
+                L"[--pipeline baseline|ai|bypass] [--provider auto|tensorrt|cpu] "
+                L"[--inference-config <path>]\n";
 }
 
 std::optional<RuntimeConfig> parse_args(int argc, wchar_t** argv) {
@@ -115,10 +134,32 @@ std::optional<RuntimeConfig> parse_args(int argc, wchar_t** argv) {
         return std::nullopt;
       }
       config.style_prompt = to_utf8(*value);
+    } else if (arg == L"--pipeline") {
+      auto value = require_value(L"--pipeline");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.pipeline_mode = to_utf8(*value);
+    } else if (arg == L"--provider") {
+      auto value = require_value(L"--provider");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.provider = to_utf8(*value);
+    } else if (arg == L"--inference-config") {
+      auto value = require_value(L"--inference-config");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.inference_config_path = std::wstring(*value);
     } else {
       std::wcerr << L"Unknown argument: " << arg << L'\n';
       return std::nullopt;
     }
+  }
+
+  if (config.pipeline_mode == "ai" && config.inference_config_path.empty()) {
+    config.inference_config_path = default_inference_config_path().wstring();
   }
 
   return config;

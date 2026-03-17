@@ -6,21 +6,77 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+include(cmake/onnxruntime.cmake)
 include(CTest)
 enable_testing()
+
+option(DEFGAME_ENABLE_ONNXRUNTIME "Enable ONNX Runtime integration for external ONNX models" ON)
+set(DEFGAME_HAS_ONNXRUNTIME OFF)
+if(DEFGAME_ENABLE_ONNXRUNTIME)
+  defgame_prepare_onnxruntime()
+endif()
+
+function(defgame_apply_runtime_target_settings target_name)
+  target_include_directories(${target_name} PRIVATE src)
+  target_compile_definitions(
+    ${target_name}
+    PRIVATE
+      WIN32_LEAN_AND_MEAN
+      NOMINMAX
+      UNICODE
+      _UNICODE
+      DEFGAME_HAS_ONNXRUNTIME=$<IF:$<BOOL:${DEFGAME_HAS_ONNXRUNTIME}>,1,0>)
+  target_link_libraries(${target_name} PRIVATE d3d11 dxgi windowsapp)
+
+  if(DEFGAME_HAS_ONNXRUNTIME)
+    target_link_libraries(${target_name} PRIVATE onnxruntime::onnxruntime)
+    if(DEFGAME_ONNXRUNTIME_DLL)
+      add_custom_command(
+        TARGET ${target_name}
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${DEFGAME_ONNXRUNTIME_DLL}"
+                "$<TARGET_FILE_DIR:${target_name}>")
+    endif()
+    if(DEFGAME_ONNXRUNTIME_PROVIDERS_DLL)
+      add_custom_command(
+        TARGET ${target_name}
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${DEFGAME_ONNXRUNTIME_PROVIDERS_DLL}"
+                "$<TARGET_FILE_DIR:${target_name}>")
+    endif()
+    if(DEFGAME_ONNXRUNTIME_CUDA_DLL)
+      add_custom_command(
+        TARGET ${target_name}
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${DEFGAME_ONNXRUNTIME_CUDA_DLL}"
+                "$<TARGET_FILE_DIR:${target_name}>")
+    endif()
+    if(DEFGAME_ONNXRUNTIME_TENSORRT_DLL)
+      add_custom_command(
+        TARGET ${target_name}
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${DEFGAME_ONNXRUNTIME_TENSORRT_DLL}"
+                "$<TARGET_FILE_DIR:${target_name}>")
+    endif()
+  endif()
+endfunction()
 
 add_executable(defgame_app
   src/app/main.cpp
   src/capture/capture_backend.cpp
+  src/config/inference_profile_catalog.cpp
   src/presentation/presenter.cpp
   src/telemetry/metrics_overlay.cpp
   src/telemetry/frame_metrics.cpp
+  src/runtime/ai_pipeline.cpp
   src/runtime/runtime_app.cpp
 )
 
-target_include_directories(defgame_app PRIVATE src)
-target_compile_definitions(defgame_app PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
-target_link_libraries(defgame_app PRIVATE d3d11 dxgi windowsapp)
+defgame_apply_runtime_target_settings(defgame_app)
 
 add_executable(smoke_runtime_boot
   tests/smoke/runtime_boot_smoke.cpp
@@ -45,15 +101,15 @@ set_tests_properties(smoke_metrics_pipeline PROPERTIES LABELS "smoke;phase1")
 add_executable(defgame_benchmark
   src/tools/benchmark_cli.cpp
   src/capture/capture_backend.cpp
+  src/config/inference_profile_catalog.cpp
   src/presentation/presenter.cpp
   src/telemetry/frame_metrics.cpp
   src/telemetry/metrics_overlay.cpp
+  src/runtime/ai_pipeline.cpp
   src/runtime/runtime_app.cpp
 )
 
-target_include_directories(defgame_benchmark PRIVATE src)
-target_compile_definitions(defgame_benchmark PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
-target_link_libraries(defgame_benchmark PRIVATE d3d11 dxgi windowsapp)
+defgame_apply_runtime_target_settings(defgame_benchmark)
 
 add_executable(defgame_launcher
   src/launcher/main.cpp
@@ -96,3 +152,25 @@ add_dependencies(smoke_session_launch defgame_launcher fake_game_fixture)
 
 add_test(NAME smoke_session_launch COMMAND smoke_session_launch)
 set_tests_properties(smoke_session_launch PROPERTIES LABELS "smoke;phase2")
+
+add_executable(smoke_runtime_ai_modes
+  tests/smoke/runtime_ai_modes_smoke.cpp
+)
+
+target_include_directories(smoke_runtime_ai_modes PRIVATE src)
+target_compile_definitions(smoke_runtime_ai_modes PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+add_dependencies(smoke_runtime_ai_modes defgame_app)
+
+add_test(NAME smoke_runtime_ai_modes COMMAND smoke_runtime_ai_modes)
+set_tests_properties(smoke_runtime_ai_modes PROPERTIES LABELS "smoke;phase3")
+
+add_executable(smoke_benchmark_ai_contract
+  tests/smoke/benchmark_ai_contract_smoke.cpp
+)
+
+target_include_directories(smoke_benchmark_ai_contract PRIVATE src)
+target_compile_definitions(smoke_benchmark_ai_contract PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+add_dependencies(smoke_benchmark_ai_contract defgame_benchmark)
+
+add_test(NAME smoke_benchmark_ai_contract COMMAND smoke_benchmark_ai_contract)
+set_tests_properties(smoke_benchmark_ai_contract PROPERTIES LABELS "smoke;phase3")

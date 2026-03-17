@@ -1,6 +1,7 @@
 #include "runtime/runtime_app.h"
 
 #include "capture/capture_backend.h"
+#include "runtime/ai_pipeline.h"
 #include "presentation/presenter.h"
 #include "telemetry/frame_metrics.h"
 #include "telemetry/metrics_overlay.h"
@@ -84,7 +85,8 @@ void write_report_json(
   const std::string& report_json_path,
   const telemetry::FrameMetricsSnapshot& snapshot,
   const std::string& backend,
-  const std::string& source) {
+  const std::string& source,
+  const inference::PipelineState& pipeline_state) {
   if (report_json_path.empty()) {
     return;
   }
@@ -103,7 +105,12 @@ void write_report_json(
          << "  \"latency_ms_avg\": " << snapshot.latency_ms_avg << ",\n"
          << "  \"backend\": \"" << backend << "\",\n"
          << "  \"source\": \"" << source << "\",\n"
-         << "  \"frame_count\": " << snapshot.frame_count << "\n"
+         << "  \"frame_count\": " << snapshot.frame_count << ",\n"
+         << "  \"pipeline_mode\": \"" << pipeline_state.requested_mode << "\",\n"
+         << "  \"provider\": \"" << pipeline_state.active_provider << "\",\n"
+         << "  \"model_id\": \"" << pipeline_state.model_id << "\",\n"
+         << "  \"fallback_reason\": \"" << pipeline_state.fallback_reason << "\",\n"
+         << "  \"ai_active\": " << (pipeline_state.ai_active ? "true" : "false") << "\n"
          << "}\n";
 }
 
@@ -133,10 +140,24 @@ int RuntimeApp::run() {
   }
   frame_metrics_ = std::make_unique<telemetry::FrameMetricsCollector>(120);
   metrics_overlay_ = std::make_unique<telemetry::MetricsOverlay>(L"DefGame Baseline Output");
+  ai_pipeline_ = std::make_unique<inference::AiPipeline>(
+    config_,
+    device_.Get(),
+    device_context_.Get(),
+    [this](const std::string& message) { log(message); });
+  if (!ai_pipeline_->initialize()) {
+    log("ai_pipeline_init_failed");
+    return EXIT_FAILURE;
+  }
 
   log("session_file=" + to_utf8(config_.session_file_path));
   log("session_game_id=" + config_.game_id);
   log("session_profile_tier=" + config_.profile_tier);
+  log("pipeline_mode=" + ai_pipeline_->state().requested_mode);
+  log("active_provider=" + ai_pipeline_->state().active_provider);
+  log("model_id=" + ai_pipeline_->state().model_id);
+  log("fallback_reason=" + ai_pipeline_->state().fallback_reason);
+  log(std::string("ai_active=") + (ai_pipeline_->state().ai_active ? "true" : "false"));
   log("runtime_ready");
 
   std::uint64_t presented_frames = 0;
@@ -169,7 +190,12 @@ int RuntimeApp::run() {
       continue;
     }
 
-    if (presenter_->presentFrame(frame.texture.Get(), frame.width, frame.height)) {
+    capture::FramePacket present_frame;
+    if (!ai_pipeline_->processFrame(frame, present_frame)) {
+      present_frame = frame;
+    }
+
+    if (presenter_->presentFrame(present_frame.texture.Get(), present_frame.width, present_frame.height)) {
       ++presented_frames;
       if (measure_frame) {
         frame_metrics_->recordPresentSubmit(measured_frame_id);
@@ -191,7 +217,12 @@ int RuntimeApp::run() {
     }
   }
 
-  write_report_json(config_.report_json_path, frame_metrics_->snapshot(), active_backend_label_, config_.source);
+  write_report_json(
+    config_.report_json_path,
+    frame_metrics_->snapshot(),
+    active_backend_label_,
+    config_.source,
+    ai_pipeline_->state());
   log("present_loop_frames=" + std::to_string(presented_frames));
   return EXIT_SUCCESS;
 }
