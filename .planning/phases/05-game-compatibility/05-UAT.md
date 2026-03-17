@@ -1,9 +1,9 @@
 ---
-status: complete
+status: diagnosed
 phase: 05-game-compatibility
 source: 05-01-SUMMARY.md, 05-02-SUMMARY.md
 started: 2026-03-17T19:06:35.1596136+03:00
-updated: 2026-03-17T19:17:56.1663792+03:00
+updated: 2026-03-17T19:19:26.4382104+03:00
 ---
 
 ## Current Test
@@ -50,7 +50,13 @@ skipped: 0
   reason: "User reported: Всё работает улучшений графики не видно"
   severity: major
   test: 3
-  root_cause: ""
-  artifacts: []
-  missing: []
+  root_cause: "The current local `safe` inference profile still points at `stub://safe-remaster`, so `AiPipeline` initializes `StubImageProcessor` instead of a real ONNX image-to-image model. That stub only applies a mild prompt-seeded contrast and color lift, which keeps the compatibility path alive but does not create a clearly perceptible remaster effect in Heroes IV."
+  artifacts:
+    - path: "config/inference_profiles.ini"
+      issue: "All active local profiles still use `stub://...` model paths instead of real exported weights"
+    - path: "src/runtime/ai_pipeline.cpp"
+      issue: "`StubImageProcessor` performs only lightweight contrast/lift/warmth adjustments, not real diffusion inference"
+  missing:
+    - "Replace the active local `safe` profile with a real ONNX image-to-image model path that can run on the current Ultra9 validation lane"
+    - "Or add an explicit stronger diagnostic enhancement mode so users can visibly distinguish AI output from baseline before RTX migration"
   debug_session: ""
