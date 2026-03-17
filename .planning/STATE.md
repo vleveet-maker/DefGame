@@ -5,27 +5,27 @@
 See: .planning/PROJECT.md (updated 2026-03-16)
 
 **Core value:** Deliver a measurable, low-latency enhancement shell for selected legacy PC games on the user's RTX 4080M hardware.
-**Current focus:** Phase 3 planning
+**Current focus:** Phase 4 planning
 
 ## Current Position
 
-**Current Phase:** 3
-**Current Phase Name:** AI Main Path
+**Current Phase:** 4
+**Current Phase Name:** Adaptive Profiles
 **Total Phases:** 6
 **Current Plan:** 0
 **Total Plans in Phase:** 0
 **Status:** Ready to plan
 **Last Activity:** 2026-03-17
-**Last Activity Description:** Completed Phase 2 with launcher shell execution, session manifest handoff, orchestration, and end-to-end smoke coverage.
-**Progress:** 0%
-Progress bar: [----------] 0% of currently planned work completed.
+**Last Activity Description:** Completed Phase 3 with external inference profiles, AI runtime modes, ONNX Runtime integration, TensorRT-aware fallback, benchmark telemetry, and phase-3 smoke coverage.
+**Progress:** 50%
+Progress bar: [#####-----] 50% of currently planned work completed.
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
-- Average duration: 11 min
-- Total execution time: 0.7 hours
+- Total plans completed: 6
+- Average duration: 13 min
+- Total execution time: 1.1 hours
 
 **By Phase:**
 
@@ -33,16 +33,17 @@ Progress bar: [----------] 0% of currently planned work completed.
 |-------|-------|-------|----------|
 | 1 - Baseline Capture | 2 | 18 min | 9 min |
 | 2 - Session Shell | 2 | 25 min | 12.5 min |
+| 3 - AI Main Path | 2 | 40 min | 20 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (7 min), 01-02 (11 min), 02-01 (3 min), 02-02 (22 min)
+- Last 5 plans: 01-02 (11 min), 02-01 (3 min), 02-02 (22 min), 03-01 (19 min), 03-02 (21 min)
 - Trend: Stable
 
 ## Pending Todos
 
-- Plan `.planning/phases/03-ai-main-path/03-01-PLAN.md`.
-- Choose the first one-step enhancement path and fallback strategy for main-screen output.
-- Decide whether a dedicated `UI-SPEC.md` is needed before more launcher complexity lands.
+- Plan `.planning/phases/04-adaptive-profiles/04-01-PLAN.md`.
+- Turn the current profile tiers into GPU/game-aware automatic selection logic.
+- Validate real local model artifacts on the RTX 4080M and Ultra9 machines before Phase 5 compatibility work.
 
 ## Decisions Made
 
@@ -53,15 +54,18 @@ Progress bar: [----------] 0% of currently planned work completed.
 | Phase 2 | Use `config/games.ini` plus `build/session/active-session.json` | Avoids a new parser dependency while still providing editable config and structured handoff |
 | Phase 2 | Treat GPU choice as a DefGame device profile, not guaranteed OS routing | Gives an honest UX now and leaves hard adapter forcing to later compatibility work |
 | Phase 2 | Own child lifetime with a Job Object and kill-on-close semantics | Makes launch cleanup explicit before AI processing is added |
+| Phase 3 | Make runtime mode explicit (`baseline`, `ai`, `bypass`) | Keeps benchmark and launcher/session flows honest about what actually ran |
+| Phase 3 | Store model/provider policy in `config/inference_profiles.ini` | Keeps local model artifacts out of source control while making deployment editable |
+| Phase 3 | Attempt TensorRT first, then degrade to CPU or bypass | Matches the RTX-first product goal without hard-failing on unsupported machines |
 
 ## Blockers
 
-- Real-game capture behavior may still differ across target titles, especially full-screen or unusual swap-chain configurations.
-- AI model, resolution, and adaptation presets for the RTX 4080M path remain unvalidated against the 20 FPS shooter floor.
-- Manual GUI readability for the launcher window has not been re-reviewed after orchestration wiring.
+- Real target-game capture behavior may still differ across `TimeShift`, `Icewind Dale II`, `Might and Magic VII`, and `Heroes IV`.
+- A true local exported one-step model artifact still needs manual validation on the RTX 4080M to prove `provider=tensorrt` outside smoke coverage.
+- The current external ONNX path assumes an exported image-to-image style tensor contract; raw diffusion repos still need packaging/export work before production use.
 
 ## Session
 
-**Last Date:** 2026-03-17 09:11
-**Stopped At:** Completed Phase 2 session shell execution; next step is `$gsd-plan-phase 3`.
+**Last Date:** 2026-03-17 10:35
+**Stopped At:** Completed Phase 3 AI main-path execution; next step is `$gsd-plan-phase 4`.
 **Resume File:** .planning/ROADMAP.md

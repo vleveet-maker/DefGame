@@ -16,8 +16,8 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Pipeline
 
 - [x] **PIPE-01**: DefGame can capture frames from a supported running game and keep a real-time session loop alive
-- [ ] **PIPE-02**: DefGame can run a low-step AI enhancement path and present the enhanced image on the main display
-- [ ] **PIPE-03**: DefGame can switch to a lighter fallback or bypass mode instead of hard-failing when the selected enhancement profile is too heavy
+- [x] **PIPE-02**: DefGame can run a low-step AI enhancement path and present the enhanced image on the main display
+- [x] **PIPE-03**: DefGame can switch to a lighter fallback or bypass mode instead of hard-failing when the selected enhancement profile is too heavy
 
 ### Adaptive Quality
 
@@ -71,8 +71,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SESS-01 | Phase 2 | Complete |
 | SESS-02 | Phase 2 | Complete |
 | SESS-03 | Phase 2 | Complete |
-| PIPE-02 | Phase 3 | Pending |
-| PIPE-03 | Phase 3 | Pending |
+| PIPE-02 | Phase 3 | Complete |
+| PIPE-03 | Phase 3 | Complete |
 | ADAPT-01 | Phase 4 | Pending |
 | ADAPT-02 | Phase 4 | Pending |
 | COMP-01 | Phase 5 | Pending |
@@ -85,4 +85,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-16*
-*Last updated: 2026-03-17 after Phase 2 execution*
+*Last updated: 2026-03-17 after Phase 3 execution*

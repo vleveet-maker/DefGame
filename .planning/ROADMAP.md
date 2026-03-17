@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Baseline Capture** - Собрать baseline capture/present loop и telemetry без тяжелой AI-магии (completed 2026-03-16)
 - [x] **Phase 2: Session Shell** - Добавить launcher flow с выбором игры, GPU и style prompt (completed 2026-03-17)
-- [ ] **Phase 3: AI Main Path** - Подключить one-step enhancement и выводить результат на основной экран
+- [x] **Phase 3: AI Main Path** - Подключить one-step enhancement и выводить результат на основной экран (completed 2026-03-17)
 - [ ] **Phase 4: Adaptive Profiles** - Научить систему менять quality по GPU и типу игры
 - [ ] **Phase 5: Game Compatibility** - Довести выбранные target games до стабильных игровых сессий
 - [ ] **Phase 6: V1 Acceptance** - Подтвердить shooter floor, стабильность и личную пригодность MVP
@@ -57,11 +57,11 @@ Plans:
   1. AI-enhanced изображение выводится на основной экран в реальном времени
   2. Система может переключиться на более легкий preset или bypass вместо падения
   3. Пользователь может сравнить baseline и AI path по telemetry, не выходя за рамки рабочего session flow
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 03-01: Интегрировать one-step inference path
-- [ ] 03-02: Добавить fallback/degradation behavior
+- [x] 03-01: Интегрировать one-step inference path
+- [x] 03-02: Добавить fallback/degradation behavior
 
 ### Phase 4: Adaptive Profiles
 **Goal**: Автоматизировать выбор quality режима по GPU и характеру игры
@@ -114,7 +114,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 |-------|----------------|--------|-----------|
 | 1. Baseline Capture | 2/2 | Complete   | 2026-03-16 |
 | 2. Session Shell | 2/2 | Complete | 2026-03-17 |
-| 3. AI Main Path | 0/2 | Not started | - |
+| 3. AI Main Path | 2/2 | Complete | 2026-03-17 |
 | 4. Adaptive Profiles | 0/2 | Not started | - |
 | 5. Game Compatibility | 0/2 | Not started | - |
 | 6. V1 Acceptance | 0/2 | Not started | - |
