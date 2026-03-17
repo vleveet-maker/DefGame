@@ -17,6 +17,7 @@ namespace {
 struct LauncherOptions {
   std::filesystem::path catalog_file;
   std::filesystem::path adaptive_rules_file;
+  std::filesystem::path compatibility_profiles_file;
   std::filesystem::path smoke_dump_state;
   std::wstring auto_start_game_id;
   int adapter_index{0};
@@ -53,6 +54,15 @@ std::filesystem::path default_adaptive_rules_path() {
     return candidate;
   }
   return std::filesystem::current_path() / "config" / "adaptive_rules.ini";
+}
+
+std::filesystem::path default_compatibility_profiles_path() {
+  const auto exe_dir = module_directory();
+  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "compatibility_profiles.ini";
+  if (std::filesystem::exists(candidate)) {
+    return candidate;
+  }
+  return std::filesystem::current_path() / "config" / "compatibility_profiles.ini";
 }
 
 std::filesystem::path default_session_report_path() {
@@ -126,6 +136,10 @@ bool write_smoke_dump(
          << "  \"effective_provider\": \"" << escape_json(to_utf8(state.effective_provider)) << "\",\n"
          << "  \"effective_profile_tier\": \"" << escape_json(to_utf8(state.effective_profile_tier)) << "\",\n"
          << "  \"adaptive_reason\": \"" << escape_json(to_utf8(state.adaptive_reason)) << "\",\n"
+         << "  \"selected_support_tier\": \"" << escape_json(to_utf8(state.selected_support_tier)) << "\",\n"
+         << "  \"selected_validation_lane\": \"" << escape_json(to_utf8(state.selected_validation_lane)) << "\",\n"
+         << "  \"selected_wrapper_hint\": \"" << escape_json(to_utf8(state.selected_wrapper_hint)) << "\",\n"
+         << "  \"selected_notes_slug\": \"" << escape_json(to_utf8(state.selected_notes_slug)) << "\",\n"
          << "  \"prompt_allows_free_text\": " << (state.prompt_allows_free_text ? "true" : "false") << ",\n"
          << "  \"start_enabled\": " << (state.start_enabled ? "true" : "false") << "\n"
          << "}\n";
@@ -143,6 +157,7 @@ std::optional<LauncherOptions> parse_args(int argc, wchar_t** argv) {
   LauncherOptions options;
   options.catalog_file = default_catalog_path();
   options.adaptive_rules_file = default_adaptive_rules_path();
+  options.compatibility_profiles_file = default_compatibility_profiles_path();
 
   for (int index = 1; index < argc; ++index) {
     const std::wstring_view arg(argv[index]);
@@ -168,6 +183,12 @@ std::optional<LauncherOptions> parse_args(int argc, wchar_t** argv) {
         return std::nullopt;
       }
       options.adaptive_rules_file = std::filesystem::path(*value);
+    } else if (arg == L"--compat-config") {
+      const auto value = require_value(L"--compat-config");
+      if (!value) {
+        return std::nullopt;
+      }
+      options.compatibility_profiles_file = std::filesystem::path(*value);
     } else if (arg == L"--smoke-dump-state") {
       const auto value = require_value(L"--smoke-dump-state");
       if (!value) {
@@ -228,6 +249,7 @@ int wmain(int argc, wchar_t** argv) {
 
   defgame::launcher::LauncherWindow window(std::move(games), std::move(adapters));
   window.setAdaptiveRulesPath(options->adaptive_rules_file);
+  window.setCompatibilityProfilesPath(options->compatibility_profiles_file);
   const bool show_window = options->smoke_dump_state.empty() && options->auto_start_game_id.empty();
   if (!window.initialize(GetModuleHandleW(nullptr), show_window)) {
     std::wcerr << L"Failed to initialize launcher window.\n";

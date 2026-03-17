@@ -32,6 +32,13 @@ constexpr const wchar_t* kOverrideModes[] = {
   L"prefer-quality",
 };
 
+std::wstring choose_value(std::wstring value, std::wstring_view fallback) {
+  if (value.empty()) {
+    return std::wstring(fallback);
+  }
+  return value;
+}
+
 int override_index_for_mode(std::wstring_view override_mode) {
   const auto normalized = adaptive::NormalizeAdaptiveOverride(override_mode);
   for (int index = 0; index < static_cast<int>(std::size(kOverrideModes)); ++index) {
@@ -116,6 +123,14 @@ void LauncherWindow::setAdaptiveRulesPath(std::filesystem::path adaptive_rules_p
   adaptive_rules_path_ = std::move(adaptive_rules_path);
   if (window_handle_ != nullptr) {
     loadAdaptiveRules();
+    updateStartButton();
+  }
+}
+
+void LauncherWindow::setCompatibilityProfilesPath(std::filesystem::path compatibility_profiles_path) {
+  compatibility_profiles_path_ = std::move(compatibility_profiles_path);
+  if (window_handle_ != nullptr) {
+    loadCompatibilityProfiles();
     updateStartButton();
   }
 }
@@ -226,6 +241,21 @@ LauncherStateSnapshot LauncherWindow::snapshot() const {
     state.effective_provider = decision.provider;
     state.effective_profile_tier = decision.profile_tier;
     state.adaptive_reason = decision.adaptive_reason;
+  }
+
+  const auto* profile = currentCompatibilityProfile();
+  if (profile != nullptr) {
+    state.selected_support_tier = profile->support_tier;
+    state.selected_validation_lane = profile->validation_lane;
+    state.selected_wrapper_hint = profile->wrapper_hint;
+    state.selected_notes_slug = profile->notes_slug;
+    state.effective_pipeline_mode = choose_value(profile->preferred_pipeline_mode, state.effective_pipeline_mode);
+    state.effective_provider = choose_value(profile->preferred_provider, state.effective_provider);
+    state.effective_profile_tier = choose_value(profile->preferred_profile_tier, state.effective_profile_tier);
+    if (state.effective_pipeline_mode == L"bypass") {
+      state.effective_provider = L"bypass";
+      state.effective_profile_tier = L"safe";
+    }
   }
 
   return state;
@@ -426,6 +456,7 @@ void LauncherWindow::createControls() {
 
 void LauncherWindow::populateControls() {
   loadAdaptiveRules();
+  loadCompatibilityProfiles();
 
   for (std::size_t index = 0; index < games_.size(); ++index) {
     const auto item_index = static_cast<int>(SendMessageW(
@@ -469,7 +500,15 @@ void LauncherWindow::updateStartButton() {
     return;
   }
 
-  updateStatusLabel(L"Adaptive: " + adaptive::FormatAdaptiveDecisionLabel(currentAdaptiveDecision()));
+  std::wstring status = L"Adaptive: " + adaptive::FormatAdaptiveDecisionLabel(currentAdaptiveDecision());
+  if (const auto* profile = currentCompatibilityProfile(); profile != nullptr) {
+    status += L" | Compatibility: " + compatibility::FormatCompatibilityLabel(*profile);
+    if (!profile->notes_slug.empty()) {
+      status += L" | notes=" + profile->notes_slug;
+    }
+  }
+
+  updateStatusLabel(status);
 }
 
 void LauncherWindow::updateStatusLabel(const std::wstring& text) {
@@ -537,6 +576,15 @@ adaptive::AdaptiveDecision LauncherWindow::currentAdaptiveDecision() const {
   return adaptive::ResolveAdaptiveDecision(*game, *adapter, adaptive_rules_, currentOverrideMode());
 }
 
+const compatibility::CompatibilityProfile* LauncherWindow::currentCompatibilityProfile() const {
+  const auto* game = selectedGame();
+  if (game == nullptr) {
+    return nullptr;
+  }
+
+  return compatibility::FindCompatibilityProfileByGameId(compatibility_profiles_, game->id);
+}
+
 std::wstring LauncherWindow::currentStylePrompt() const {
   const int length = GetWindowTextLengthW(style_prompt_edit_);
   std::wstring buffer(static_cast<std::size_t>(length + 1), L'\0');
@@ -561,6 +609,7 @@ std::filesystem::path LauncherWindow::activeSessionPath() const {
 session::SessionLaunchRequest LauncherWindow::buildLaunchRequest() const {
   session::SessionLaunchRequest request;
   const auto decision = currentAdaptiveDecision();
+  const auto* compatibility_profile = currentCompatibilityProfile();
 
   const auto* game = selectedGame();
   if (game != nullptr) {
@@ -591,6 +640,37 @@ session::SessionLaunchRequest LauncherWindow::buildLaunchRequest() const {
   request.adaptive_target_min_fps = decision.target_min_fps;
   request.adaptive_max_latency_ms = decision.max_latency_ms;
   request.style_prompt = currentStylePrompt();
+
+  if (compatibility_profile != nullptr) {
+    request.compatibility_profile_id = compatibility_profile->profile_id;
+    request.support_tier = compatibility_profile->support_tier;
+    request.validation_lane = compatibility_profile->validation_lane;
+    request.wrapper_hint = compatibility_profile->wrapper_hint;
+    request.notes_slug = compatibility_profile->notes_slug;
+    request.effective_pipeline_mode = choose_value(
+      compatibility_profile->preferred_pipeline_mode,
+      request.effective_pipeline_mode);
+    request.effective_provider = choose_value(
+      compatibility_profile->preferred_provider,
+      request.effective_provider);
+    request.effective_profile_tier = choose_value(
+      compatibility_profile->preferred_profile_tier,
+      request.effective_profile_tier);
+    request.capture_source = choose_value(
+      compatibility_profile->capture_source_override,
+      request.capture_source.empty() ? L"desktop" : request.capture_source);
+    request.backend = choose_value(
+      compatibility_profile->preferred_backend,
+      request.backend.empty() ? L"auto" : request.backend);
+
+    if (request.effective_pipeline_mode == L"bypass") {
+      request.effective_provider = L"bypass";
+      request.effective_profile_tier = L"safe";
+    } else if (request.effective_pipeline_mode == L"baseline") {
+      request.effective_provider = request.effective_provider.empty() ? L"baseline" : request.effective_provider;
+    }
+  }
+
   return request;
 }
 
@@ -601,6 +681,15 @@ void LauncherWindow::loadAdaptiveRules() {
   }
 
   adaptive_rules_ = adaptive::LoadAdaptiveRules(adaptive_rules_path_.wstring());
+}
+
+void LauncherWindow::loadCompatibilityProfiles() {
+  compatibility_profiles_.clear();
+  if (compatibility_profiles_path_.empty() || !std::filesystem::exists(compatibility_profiles_path_)) {
+    return;
+  }
+
+  compatibility_profiles_ = compatibility::LoadCompatibilityProfiles(compatibility_profiles_path_.wstring());
 }
 
 }  // namespace defgame::launcher
