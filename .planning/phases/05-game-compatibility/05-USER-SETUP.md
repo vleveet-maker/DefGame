@@ -6,6 +6,15 @@
 
 Complete these items before `COMP-01` can be marked as truly verified on the current machine.
 
+## Current Progress
+
+- `Heroes IV` is installed and wired in `D:\DefGame\config\games.ini`
+- Local probe passed on `2026-03-17`
+- Evidence files:
+  - `D:\DefGame\build\reports\compat\heroes-iv.json`
+  - `D:\DefGame\build\reports\compat\heroes-iv-session.json`
+- Remaining MVP titles still needed for honest closure: `Icewind Dale II`, `Might and Magic VII`
+
 ## Local Installs
 
 - [ ] **Install the slow-target games on the current Ultra9 machine**
@@ -36,6 +45,10 @@ Expected results:
 - The three slow titles produce reports with `session_started=true`
 - `docs/COMPATIBILITY.md` can move slow titles from `manual validation pending` to `validated locally`
 - `TimeShift` stays `diagnostic-only` / `RTX validation pending` until the future 4080M validation
+
+Current status:
+- `Heroes IV` already returns `session_started=true` and appears as `validated locally`
+- `Icewind Dale II` and `Might and Magic VII` are still pending local install and probe
 
 ---
 

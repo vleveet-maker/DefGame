@@ -18,7 +18,7 @@ score: 8/8 automated must-haves verified; 1 human requirement gate pending
 | 5 | Support claims are generated from config and evidence-oriented tooling | passed | `src/tools/support_matrix_cli.cpp`, `docs/COMPATIBILITY.md`, `smoke_support_matrix_contract` |
 | 6 | TimeShift remains diagnostic on Ultra9 instead of being mislabeled as supported | passed | `config/compatibility_profiles.ini`, `docs/COMPATIBILITY.md`, launcher smoke dump |
 | 7 | Slow titles are represented as current-machine functional candidates | passed | `config/compatibility_profiles.ini`, `docs/COMPATIBILITY.md` |
-| 8 | At least 2-3 target games are proven stable on real local binaries | human_needed | `config/games.ini` still lacks real `exe_path` / `working_dir`; no real-game probe reports exist yet |
+| 8 | At least 2-3 target games are proven stable on real local binaries | human_needed | `Heroes IV` now has a real probe pass in `build/reports/compat/heroes-iv.json`, but `Icewind Dale II` and `Might and Magic VII` still need real installs plus probe evidence |
 
 ## Required Artifacts
 
@@ -47,16 +47,17 @@ score: 8/8 automated must-haves verified; 1 human requirement gate pending
 
 | Requirement | Status | Blocking Issue |
 |-------------|--------|----------------|
-| `COMP-01` | human_needed | Need real local installs and `defgame_compat_probe` evidence for at least 2-3 MVP titles |
+| `COMP-01` | human_needed | Need two more MVP titles with real local installs and `defgame_compat_probe` evidence; `Heroes IV` is already validated locally |
 
 ## Human Verification
 
 Complete the checklist in `.planning/phases/05-game-compatibility/05-USER-SETUP.md`, then verify:
 
-1. `Icewind Dale II`, `Might and Magic VII`, and `Heroes IV` each produce a report with `session_started=true`.
-2. `docs/COMPATIBILITY.md` updates those titles away from `manual validation pending`.
-3. `TimeShift` remains `diagnostic-only` on the current Ultra9 lane.
+1. `Heroes IV` has produced a report with `session_started=true`.
+2. `Icewind Dale II` and `Might and Magic VII` still need to produce the same result.
+3. `docs/COMPATIBILITY.md` keeps validated titles away from `manual validation pending`.
+4. `TimeShift` remains `diagnostic-only` on the current Ultra9 lane.
 
 ## Result
 
-All automated implementation work and smoke validation passed, but Phase 5 should not be marked complete yet. Real target-game validation is still required to close `COMP-01` honestly.
+All automated implementation work and smoke validation passed, and `Heroes IV` is now locally validated on the current machine. Phase 5 should still not be marked complete yet because `Icewind Dale II` and `Might and Magic VII` remain unverified on real local binaries.

@@ -7,7 +7,7 @@ Generated from `config/games.ini` and `config/compatibility_profiles.ini`.
 | TimeShift | diagnostic-only | rtx-acceptance | bypass | safe | none | RTX validation pending |
 | Icewind Dale II | functional-candidate | ultra9-functional | ai | safe | cnc-ddraw | manual validation pending |
 | Might and Magic VII | functional-candidate | ultra9-functional | ai | safe | dgvoodoo2 | manual validation pending |
-| Heroes IV | functional-candidate | ultra9-functional | ai | safe | dgvoodoo2 | manual validation pending |
+| Heroes IV | functional-candidate | ultra9-functional | ai | safe | dgvoodoo2 | validated locally |
 
 ## Notes
 
