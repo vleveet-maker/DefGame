@@ -5,7 +5,7 @@
 See: .planning/PROJECT.md (updated 2026-03-16)
 
 **Core value:** Deliver a measurable, low-latency enhancement shell for selected legacy PC games on the user's RTX 4080M hardware.
-**Current focus:** Phase 4 planning
+**Current focus:** Phase 4 execution planning complete
 
 ## Current Position
 
@@ -13,10 +13,10 @@ See: .planning/PROJECT.md (updated 2026-03-16)
 **Current Phase Name:** Adaptive Profiles
 **Total Phases:** 6
 **Current Plan:** 0
-**Total Plans in Phase:** 0
-**Status:** Ready to plan
+**Total Plans in Phase:** 2
+**Status:** Ready to execute
 **Last Activity:** 2026-03-17
-**Last Activity Description:** Completed Phase 3 with external inference profiles, AI runtime modes, ONNX Runtime integration, TensorRT-aware fallback, benchmark telemetry, and phase-3 smoke coverage.
+**Last Activity Description:** Planned Phase 4 with adaptive policy research, validation strategy, a resolver wave, and launcher/runtime telemetry integration wave tailored to the current Ultra9 CPU-functional environment.
 **Progress:** 50%
 Progress bar: [#####-----] 50% of currently planned work completed.
 
@@ -41,8 +41,8 @@ Progress bar: [#####-----] 50% of currently planned work completed.
 
 ## Pending Todos
 
-- Plan `.planning/phases/04-adaptive-profiles/04-01-PLAN.md`.
-- Turn the current profile tiers into GPU/game-aware automatic selection logic.
+- Execute `.planning/phases/04-adaptive-profiles/04-01-PLAN.md`.
+- Execute `.planning/phases/04-adaptive-profiles/04-02-PLAN.md`.
 - Validate real local model artifacts on the RTX 4080M and Ultra9 machines before Phase 5 compatibility work.
 
 ## Decisions Made
@@ -67,5 +67,5 @@ Progress bar: [#####-----] 50% of currently planned work completed.
 ## Session
 
 **Last Date:** 2026-03-17 10:35
-**Stopped At:** Completed Phase 3 AI main-path execution; next step is `$gsd-plan-phase 4`.
+**Stopped At:** Planned Phase 4 adaptive profiles; next step is `$gsd-execute-phase 4`.
 **Resume File:** .planning/ROADMAP.md

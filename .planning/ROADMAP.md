@@ -71,7 +71,7 @@ Plans:
   1. DefGame выбирает разные quality presets для разных GPU capability tiers
   2. DefGame умеет различать хотя бы быстрый и медленный игровые классы при выборе processing budget
   3. Пользователь может переопределить автоматический выбор, если хочет более быстрый или более красивый режим
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
 - [ ] 04-01: Реализовать capability/profile resolver
