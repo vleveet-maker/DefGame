@@ -28,6 +28,15 @@ bool contains(const std::string& output, const std::string& marker) {
   return output.find(marker) != std::string::npos;
 }
 
+bool contains_any(const std::string& output, std::initializer_list<const char*> markers) {
+  for (const auto* marker : markers) {
+    if (contains(output, marker)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool run_case(const std::filesystem::path& app_path, const std::string& arguments, std::string& output) {
   SECURITY_ATTRIBUTES attrs{};
   attrs.nLength = sizeof(attrs);
@@ -88,19 +97,30 @@ int main() {
   const auto exe_dir = current_directory();
   const auto app_path = exe_dir / "defgame_app.exe";
   const auto fixture_path = exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "inference_profiles.ini";
+  const auto accelerator_fixture =
+    exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "accelerator_backends.ini";
 
   std::string output;
   std::ostringstream cpu_case;
   cpu_case << "--source test-window --backend auto --duration-ms 250 --metrics-overlay off "
            << "--pipeline ai --provider cpu --profile-tier safe --style-prompt \"grim remaster\" "
-           << "--inference-config \"" << fixture_path.string() << '"';
+           << "--inference-config \"" << fixture_path.string() << "\" "
+           << "--accelerator-config \"" << accelerator_fixture.string() << '"';
   if (!run_case(app_path, cpu_case.str(), output)) {
     std::cerr << "AI CPU case failed.\n";
     return EXIT_FAILURE;
   }
   if (!contains(output, "pipeline_mode=ai") ||
       !contains(output, "active_provider=cpu") ||
-      !contains(output, "model_id=stub-safe") ||
+      !contains(output, "present_mode=processed") ||
+      !contains(output, "model_id=diagnostic-fixed-remaster-safe") ||
+      !contains(output, "backend_kind=diagnostic_remaster") ||
+      !contains_any(output, {"accelerator_device=cpu", "accelerator_device=CPU"}) ||
+      !contains(output, "artifact_kind=procedural_filter") ||
+      !contains(output, "render_mode=diagnostic_remaster") ||
+      !contains(output, "style_prompt_mode=recorded_only") ||
+      !contains(output, "style_prompt_applied=false") ||
+      !contains(output, "style_prompt_behavior=recorded_only") ||
       !contains(output, "ai_active=true")) {
     std::cerr << "AI CPU case missing markers.\nOutput:\n" << output << '\n';
     return EXIT_FAILURE;
@@ -109,15 +129,17 @@ int main() {
   std::ostringstream trt_case;
   trt_case << "--source test-window --backend auto --duration-ms 250 --metrics-overlay off "
            << "--pipeline ai --provider tensorrt --profile-tier ultra --style-prompt \"grim remaster\" "
-           << "--inference-config \"" << fixture_path.string() << '"';
+           << "--inference-config \"" << fixture_path.string() << "\" "
+           << "--accelerator-config \"" << accelerator_fixture.string() << '"';
   if (!run_case(app_path, trt_case.str(), output)) {
     std::cerr << "TensorRT fallback case failed.\n";
     return EXIT_FAILURE;
   }
-  if (!contains(output, "active_provider=cpu") ||
-      !contains(output, "fallback_reason=tensorrt_") ||
-      !contains(output, "model_id=stub-ultra") ||
-      !contains(output, "ai_active=true")) {
+  if (!contains(output, "active_provider=bypass") ||
+      !contains(output, "present_mode=processed") ||
+      !contains(output, "render_mode=bypass") ||
+      !contains(output, "fallback_reason=model_file_missing") ||
+      !contains(output, "ai_active=false")) {
     std::cerr << "TensorRT fallback markers missing.\nOutput:\n" << output << '\n';
     return EXIT_FAILURE;
   }
@@ -125,12 +147,15 @@ int main() {
   std::ostringstream missing_case;
   missing_case << "--source test-window --backend auto --duration-ms 250 --metrics-overlay off "
                << "--pipeline ai --provider cpu --profile-tier balanced --style-prompt \"grim remaster\" "
-               << "--inference-config \"" << fixture_path.string() << '"';
+               << "--inference-config \"" << fixture_path.string() << "\" "
+               << "--accelerator-config \"" << accelerator_fixture.string() << '"';
   if (!run_case(app_path, missing_case.str(), output)) {
     std::cerr << "Missing model case failed.\n";
     return EXIT_FAILURE;
   }
   if (!contains(output, "active_provider=bypass") ||
+      !contains(output, "present_mode=processed") ||
+      !contains(output, "render_mode=bypass") ||
       !contains(output, "fallback_reason=model_file_missing") ||
       !contains(output, "ai_active=false")) {
     std::cerr << "Missing model markers missing.\nOutput:\n" << output << '\n';
@@ -140,13 +165,16 @@ int main() {
   std::ostringstream bypass_case;
   bypass_case << "--source test-window --backend auto --duration-ms 250 --metrics-overlay off "
               << "--pipeline bypass --provider auto --profile-tier safe --style-prompt \"grim remaster\" "
-              << "--inference-config \"" << fixture_path.string() << '"';
+              << "--inference-config \"" << fixture_path.string() << "\" "
+              << "--accelerator-config \"" << accelerator_fixture.string() << '"';
   if (!run_case(app_path, bypass_case.str(), output)) {
     std::cerr << "Bypass case failed.\n";
     return EXIT_FAILURE;
   }
   if (!contains(output, "pipeline_mode=bypass") ||
       !contains(output, "active_provider=bypass") ||
+      !contains(output, "present_mode=processed") ||
+      !contains(output, "render_mode=bypass") ||
       !contains(output, "fallback_reason=forced_bypass") ||
       !contains(output, "ai_active=false")) {
     std::cerr << "Bypass markers missing.\nOutput:\n" << output << '\n';

@@ -13,6 +13,7 @@ class MetricsOverlay {
 public:
   explicit MetricsOverlay(std::wstring base_title);
 
+  void setBaseTitle(std::wstring base_title);
   void maybeUpdate(HWND window_handle, const std::string& backend, const FrameMetricsSnapshot& snapshot);
 
 private:

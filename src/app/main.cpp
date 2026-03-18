@@ -60,16 +60,31 @@ std::filesystem::path default_inference_config_path() {
   return std::filesystem::current_path() / "config" / "inference_profiles.ini";
 }
 
+std::filesystem::path default_accelerator_config_path() {
+  const auto exe_dir = module_directory();
+  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "accelerator_backends.ini";
+  if (std::filesystem::exists(candidate)) {
+    return candidate;
+  }
+  return std::filesystem::current_path() / "config" / "accelerator_backends.ini";
+}
+
+void enable_dpi_awareness() {
+  (void)SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+}
+
 void print_usage() {
-  std::wcerr << L"Usage: defgame_app --source test-window|desktop --backend auto|wgc|dxgi "
+  std::wcerr << L"Usage: defgame_app --source test-window|desktop|game-window --backend auto|wgc|dxgi "
                 L"--duration-ms <int> [--metrics-overlay on|off] [--session-file <path>] "
                 L"[--game-id <id>] [--profile-tier <tier>] [--style-prompt <text>] "
-                L"[--pipeline baseline|ai|bypass] [--provider auto|tensorrt|cpu|bypass] "
+                L"[--pipeline baseline|ai|bypass] [--provider auto|openvino|directml|tensorrt|cpu|bypass] "
+                L"[--present-mode processed|compare-vertical] "
+                L"[--capture-target-pid <pid>] "
                 L"[--execution-lane <lane>] [--game-pace <pace>] [--override-mode <mode>] "
                 L"[--adaptive-reason <text>] [--adaptive-source <text>] "
                 L"[--allow-runtime-downgrade on|off] [--target-min-fps <value>] "
                 L"[--max-latency-ms <value>] "
-                L"[--inference-config <path>]\n";
+                L"[--inference-config <path>] [--accelerator-config <path>]\n";
 }
 
 std::optional<RuntimeConfig> parse_args(int argc, wchar_t** argv) {
@@ -198,12 +213,36 @@ std::optional<RuntimeConfig> parse_args(int argc, wchar_t** argv) {
         return std::nullopt;
       }
       config.provider = to_utf8(*value);
+    } else if (arg == L"--present-mode") {
+      auto value = require_value(L"--present-mode");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.present_mode = to_utf8(*value);
+    } else if (arg == L"--capture-target-pid") {
+      auto value = require_value(L"--capture-target-pid");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.capture_target_pid = static_cast<std::uint32_t>(std::stoul(std::wstring{*value}));
+    } else if (arg == L"--report-json") {
+      auto value = require_value(L"--report-json");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.report_json_path = to_utf8(*value);
     } else if (arg == L"--inference-config") {
       auto value = require_value(L"--inference-config");
       if (!value) {
         return std::nullopt;
       }
       config.inference_config_path = std::wstring(*value);
+    } else if (arg == L"--accelerator-config") {
+      auto value = require_value(L"--accelerator-config");
+      if (!value) {
+        return std::nullopt;
+      }
+      config.accelerator_config_path = std::wstring(*value);
     } else {
       std::wcerr << L"Unknown argument: " << arg << L'\n';
       return std::nullopt;
@@ -213,6 +252,9 @@ std::optional<RuntimeConfig> parse_args(int argc, wchar_t** argv) {
   if (config.pipeline_mode == "ai" && config.inference_config_path.empty()) {
     config.inference_config_path = default_inference_config_path().wstring();
   }
+  if (config.pipeline_mode == "ai" && config.accelerator_config_path.empty()) {
+    config.accelerator_config_path = default_accelerator_config_path().wstring();
+  }
 
   return config;
 }
@@ -220,6 +262,7 @@ std::optional<RuntimeConfig> parse_args(int argc, wchar_t** argv) {
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
+  enable_dpi_awareness();
   auto parsed = parse_args(argc, argv);
   if (!parsed) {
     print_usage();

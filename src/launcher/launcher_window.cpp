@@ -39,6 +39,26 @@ std::wstring choose_value(std::wstring value, std::wstring_view fallback) {
   return value;
 }
 
+std::filesystem::path default_inference_config_path_for(const std::filesystem::path& runtime_exe_path) {
+  if (!runtime_exe_path.empty()) {
+    const auto candidate = runtime_exe_path.parent_path().parent_path() / "config" / "inference_profiles.ini";
+    if (std::filesystem::exists(candidate)) {
+      return candidate;
+    }
+  }
+  return std::filesystem::current_path() / "config" / "inference_profiles.ini";
+}
+
+std::filesystem::path default_accelerator_config_path_for(const std::filesystem::path& runtime_exe_path) {
+  if (!runtime_exe_path.empty()) {
+    const auto candidate = runtime_exe_path.parent_path().parent_path() / "config" / "accelerator_backends.ini";
+    if (std::filesystem::exists(candidate)) {
+      return candidate;
+    }
+  }
+  return std::filesystem::current_path() / "config" / "accelerator_backends.ini";
+}
+
 int override_index_for_mode(std::wstring_view override_mode) {
   const auto normalized = adaptive::NormalizeAdaptiveOverride(override_mode);
   for (int index = 0; index < static_cast<int>(std::size(kOverrideModes)); ++index) {
@@ -113,6 +133,11 @@ int LauncherWindow::run() {
 
 void LauncherWindow::setRuntimeExePath(std::filesystem::path runtime_exe_path) {
   runtime_exe_path_ = std::move(runtime_exe_path);
+  if (window_handle_ != nullptr) {
+    loadInferenceProfiles();
+    loadAcceleratorProfiles();
+    updateStartButton();
+  }
 }
 
 void LauncherWindow::setSessionReportPath(std::filesystem::path session_report_path) {
@@ -131,6 +156,22 @@ void LauncherWindow::setCompatibilityProfilesPath(std::filesystem::path compatib
   compatibility_profiles_path_ = std::move(compatibility_profiles_path);
   if (window_handle_ != nullptr) {
     loadCompatibilityProfiles();
+    updateStartButton();
+  }
+}
+
+void LauncherWindow::setInferenceProfilesPath(std::filesystem::path inference_profiles_path) {
+  inference_profiles_path_ = std::move(inference_profiles_path);
+  if (window_handle_ != nullptr) {
+    loadInferenceProfiles();
+    updateStartButton();
+  }
+}
+
+void LauncherWindow::setAcceleratorProfilesPath(std::filesystem::path accelerator_profiles_path) {
+  accelerator_profiles_path_ = std::move(accelerator_profiles_path);
+  if (window_handle_ != nullptr) {
+    loadAcceleratorProfiles();
     updateStartButton();
   }
 }
@@ -242,6 +283,7 @@ LauncherStateSnapshot LauncherWindow::snapshot() const {
     state.effective_profile_tier = decision.profile_tier;
     state.adaptive_reason = decision.adaptive_reason;
   }
+  state.effective_present_mode = L"compare-vertical";
 
   const auto* profile = currentCompatibilityProfile();
   if (profile != nullptr) {
@@ -255,6 +297,26 @@ LauncherStateSnapshot LauncherWindow::snapshot() const {
     if (state.effective_pipeline_mode == L"bypass") {
       state.effective_provider = L"bypass";
       state.effective_profile_tier = L"safe";
+    }
+  }
+
+  if (!state.effective_profile_tier.empty()) {
+    const auto tier_utf8 = std::string(state.effective_profile_tier.begin(), state.effective_profile_tier.end());
+    if (const auto inference_profile = config::FindInferenceProfileForTier(inference_profiles_, tier_utf8)) {
+      if (!inference_profile->accelerator_backend_id.empty()) {
+        if (const auto* accelerator_profile = config::FindAcceleratorBackendProfileById(
+              accelerator_profiles_,
+              inference_profile->accelerator_backend_id);
+            accelerator_profile != nullptr) {
+          state.effective_backend_kind =
+            std::wstring(accelerator_profile->backend_kind.begin(), accelerator_profile->backend_kind.end());
+          state.effective_accelerator_device = accelerator_profile->device_preference;
+          state.effective_artifact_kind =
+            std::wstring(accelerator_profile->artifact_kind.begin(), accelerator_profile->artifact_kind.end());
+          state.effective_style_prompt_mode =
+            std::wstring(accelerator_profile->style_prompt_mode.begin(), accelerator_profile->style_prompt_mode.end());
+        }
+      }
     }
   }
 
@@ -457,6 +519,8 @@ void LauncherWindow::createControls() {
 void LauncherWindow::populateControls() {
   loadAdaptiveRules();
   loadCompatibilityProfiles();
+  loadInferenceProfiles();
+  loadAcceleratorProfiles();
 
   for (std::size_t index = 0; index < games_.size(); ++index) {
     const auto item_index = static_cast<int>(SendMessageW(
@@ -500,13 +564,46 @@ void LauncherWindow::updateStartButton() {
     return;
   }
 
+  const auto snapshot = this->snapshot();
+  const auto launch_request = buildLaunchRequest();
   std::wstring status = L"Adaptive: " + adaptive::FormatAdaptiveDecisionLabel(currentAdaptiveDecision());
   if (const auto* profile = currentCompatibilityProfile(); profile != nullptr) {
     status += L" | Compatibility: " + compatibility::FormatCompatibilityLabel(*profile);
-    if (!profile->notes_slug.empty()) {
-      status += L" | notes=" + profile->notes_slug;
-    }
   }
+
+  if (snapshot.effective_backend_kind == L"diagnostic_remaster") {
+    status += L" | Render: Diagnostic Remaster (CPU, prompt recorded only)";
+  } else if (snapshot.effective_backend_kind == L"openvino") {
+    status += L" | Render: OpenVINO";
+    if (!snapshot.effective_accelerator_device.empty()) {
+      status += L" [" + snapshot.effective_accelerator_device + L"]";
+    }
+    if (snapshot.effective_style_prompt_mode == L"recorded_only") {
+      status += L" (prompt recorded only)";
+    }
+  } else if (snapshot.effective_backend_kind == L"tensorrt") {
+    status += L" | Render: TensorRT";
+  } else if (snapshot.effective_backend_kind == L"cpu") {
+    status += L" | Render: CPU ONNX";
+  } else if (snapshot.effective_pipeline_mode == L"bypass") {
+    status += L" | Render: Bypass";
+  } else if (snapshot.effective_pipeline_mode == L"baseline") {
+    status += L" | Render: Baseline";
+  } else if (!snapshot.effective_pipeline_mode.empty()) {
+    status += L" | Render: AI Output";
+  }
+  if (snapshot.effective_present_mode == L"compare-vertical") {
+    status += L" | Layout: Original top / Processed bottom";
+  }
+  if (launch_request.capture_source == L"game-window") {
+    status += L" | Capture: Game Window";
+  }
+
+  if (const auto* profile = currentCompatibilityProfile();
+      profile != nullptr && !profile->notes_slug.empty() &&
+      profile->notes_slug != L"heroes-iv-openvino-auto") {
+    status += L" | note=" + profile->notes_slug;
+    }
 
   updateStatusLabel(status);
 }
@@ -634,12 +731,20 @@ session::SessionLaunchRequest LauncherWindow::buildLaunchRequest() const {
   request.effective_pipeline_mode = decision.pipeline_mode.empty() ? L"baseline" : decision.pipeline_mode;
   request.effective_provider = decision.provider.empty() ? L"baseline" : decision.provider;
   request.effective_profile_tier = decision.profile_tier.empty() ? request.gpu_quality_tier : decision.profile_tier;
+  request.present_mode = L"compare-vertical";
   request.adaptive_reason = decision.adaptive_reason;
   request.adaptive_source = adaptive_rules_.empty() ? L"resolver-fallback" : L"adaptive-rules";
   request.allow_runtime_downgrade = decision.allow_runtime_downgrade;
   request.adaptive_target_min_fps = decision.target_min_fps;
   request.adaptive_max_latency_ms = decision.max_latency_ms;
   request.style_prompt = currentStylePrompt();
+  request.inference_config_path =
+    (inference_profiles_path_.empty() ? default_inference_config_path_for(runtime_exe_path_) : inference_profiles_path_).wstring();
+  request.accelerator_config_path =
+    (accelerator_profiles_path_.empty() ? default_accelerator_config_path_for(runtime_exe_path_)
+                                        : accelerator_profiles_path_)
+      .wstring();
+  request.runtime_duration_ms = 0;
 
   if (compatibility_profile != nullptr) {
     request.compatibility_profile_id = compatibility_profile->profile_id;
@@ -690,6 +795,28 @@ void LauncherWindow::loadCompatibilityProfiles() {
   }
 
   compatibility_profiles_ = compatibility::LoadCompatibilityProfiles(compatibility_profiles_path_.wstring());
+}
+
+void LauncherWindow::loadInferenceProfiles() {
+  inference_profiles_.clear();
+  const auto effective_path =
+    inference_profiles_path_.empty() ? default_inference_config_path_for(runtime_exe_path_) : inference_profiles_path_;
+  if (effective_path.empty() || !std::filesystem::exists(effective_path)) {
+    return;
+  }
+
+  inference_profiles_ = config::LoadInferenceProfiles(effective_path.wstring());
+}
+
+void LauncherWindow::loadAcceleratorProfiles() {
+  accelerator_profiles_.clear();
+  const auto effective_path =
+    accelerator_profiles_path_.empty() ? default_accelerator_config_path_for(runtime_exe_path_) : accelerator_profiles_path_;
+  if (effective_path.empty() || !std::filesystem::exists(effective_path)) {
+    return;
+  }
+
+  accelerator_profiles_ = config::LoadAcceleratorBackendProfiles(effective_path.wstring());
 }
 
 }  // namespace defgame::launcher

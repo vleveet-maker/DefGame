@@ -189,7 +189,12 @@ std::string current_status_for(
       }
 
       const auto failure_reason = extract_json_string(json, "failure_reason");
+      const auto backend_kind = extract_json_string(json, "backend_kind");
+      const auto runtime_fallback_reason = extract_json_string(json, "runtime_fallback_reason");
       if (json.find("\"session_started\": true") != std::string::npos && failure_reason.empty()) {
+        if (backend_kind == "bypass" && !runtime_fallback_reason.empty()) {
+          return "validated locally (fallback: " + runtime_fallback_reason + ")";
+        }
         return "validated locally";
       }
       if (!failure_reason.empty()) {
@@ -258,6 +263,7 @@ int wmain(int argc, wchar_t** argv) {
   stream << "\n## Notes\n\n";
   stream << "- `diagnostic-only` means the title can be probed or launched on the current machine, but it is not yet claimed as a fully supported gameplay target.\n";
   stream << "- `RTX validation pending` means final acceptance is intentionally deferred to the future `4080M` machine.\n";
+  stream << "- Current `Ultra9` `Heroes IV` validation resolves to the `OpenVINO` backend contract first; if the local exported model artifact is missing, the runtime now falls back explicitly to `bypass` instead of pretending the old diagnostic filter is AI enhancement.\n";
   stream << "- Wrapper hints are guidance, not hard requirements; they should be applied only when local validation shows native launch or present problems.\n";
   return EXIT_SUCCESS;
 }

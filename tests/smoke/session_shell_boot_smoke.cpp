@@ -14,6 +14,7 @@ constexpr const char* kJsonKeys[] = {
   "adapter_count",
   "selected_game_id",
   "selected_quality_tier",
+  "effective_present_mode",
   "prompt_allows_free_text",
   "start_enabled",
 };
@@ -169,6 +170,11 @@ int main() {
 
   if (!contains_true(json, "prompt_allows_free_text")) {
     std::cerr << "Launcher dump does not confirm free-text prompt input.\nJSON:\n" << json << '\n';
+    return EXIT_FAILURE;
+  }
+
+  if (json.find("\"effective_present_mode\": \"compare-vertical\"") == std::string::npos) {
+    std::cerr << "Launcher dump does not persist compare-vertical mode.\nJSON:\n" << json << '\n';
     return EXIT_FAILURE;
   }
 

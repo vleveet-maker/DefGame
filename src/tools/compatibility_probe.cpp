@@ -4,13 +4,17 @@
 #include "gpu/adapter_catalog.h"
 #include "session/session_orchestrator.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <optional>
+#include <chrono>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include <windows.h>
@@ -36,6 +40,19 @@ struct ProbeOptions {
   std::wstring override_mode{L"auto"};
   int adapter_index{0};
   bool dry_run{false};
+};
+
+struct RuntimeEvidence {
+  std::string backend_kind{"unknown"};
+  std::string accelerator_device{"unknown"};
+  std::string artifact_kind{"unknown"};
+  std::string style_prompt_mode{"unknown"};
+  std::string render_mode{"unknown"};
+  std::string provider{"unknown"};
+  std::string model_id{"unknown"};
+  std::string fallback_reason{};
+  bool ai_active{false};
+  bool report_found{false};
 };
 
 std::string to_utf8(std::wstring_view value) {
@@ -67,6 +84,53 @@ std::string to_utf8(std::wstring_view value) {
     nullptr,
     nullptr);
   return output;
+}
+
+std::string read_file(const std::filesystem::path& path) {
+  std::ifstream stream(path);
+  std::string content(
+    (std::istreambuf_iterator<char>(stream)),
+    std::istreambuf_iterator<char>());
+  return content;
+}
+
+std::string extract_json_string(const std::string& json, const std::string& key) {
+  const auto key_pos = json.find("\"" + key + "\"");
+  if (key_pos == std::string::npos) {
+    return {};
+  }
+
+  const auto colon_pos = json.find(':', key_pos);
+  if (colon_pos == std::string::npos) {
+    return {};
+  }
+
+  const auto first_quote = json.find('"', colon_pos + 1);
+  if (first_quote == std::string::npos) {
+    return {};
+  }
+
+  const auto second_quote = json.find('"', first_quote + 1);
+  if (second_quote == std::string::npos) {
+    return {};
+  }
+
+  return json.substr(first_quote + 1, second_quote - first_quote - 1);
+}
+
+bool extract_json_bool(const std::string& json, const std::string& key) {
+  const auto key_pos = json.find("\"" + key + "\"");
+  if (key_pos == std::string::npos) {
+    return false;
+  }
+
+  const auto colon_pos = json.find(':', key_pos);
+  if (colon_pos == std::string::npos) {
+    return false;
+  }
+
+  const auto true_pos = json.find("true", colon_pos);
+  return true_pos != std::string::npos && true_pos < json.find_first_of(",}\n", colon_pos);
 }
 
 std::filesystem::path module_directory() {
@@ -290,6 +354,7 @@ SessionLaunchRequest build_request(
   request.effective_pipeline_mode = choose_value(profile.preferred_pipeline_mode, decision.pipeline_mode);
   request.effective_provider = choose_value(profile.preferred_provider, decision.provider);
   request.effective_profile_tier = choose_value(profile.preferred_profile_tier, decision.profile_tier);
+  request.present_mode = L"compare-vertical";
   request.compatibility_profile_id = profile.profile_id;
   request.support_tier = profile.support_tier;
   request.validation_lane = profile.validation_lane;
@@ -308,6 +373,9 @@ SessionLaunchRequest build_request(
   request.backend = choose_value(
     profile.preferred_backend,
     game.preferred_backend.empty() ? L"auto" : game.preferred_backend);
+  request.runtime_report_path = (options.report_json.parent_path() / (request.game_id + L"-runtime.json")).wstring();
+  request.runtime_duration_ms =
+    static_cast<std::uint32_t>(std::max(profile.minimum_probe_seconds, 5) * 1000);
 
   if (request.effective_pipeline_mode == L"bypass") {
     request.effective_provider = L"bypass";
@@ -319,11 +387,43 @@ SessionLaunchRequest build_request(
   return request;
 }
 
+bool wait_for_file(const std::filesystem::path& path, std::chrono::milliseconds timeout) {
+  const auto deadline = std::chrono::steady_clock::now() + timeout;
+  while (std::chrono::steady_clock::now() < deadline) {
+    if (std::filesystem::exists(path)) {
+      return true;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  return std::filesystem::exists(path);
+}
+
+RuntimeEvidence load_runtime_evidence(const std::filesystem::path& runtime_report_path) {
+  RuntimeEvidence evidence;
+  if (!std::filesystem::exists(runtime_report_path)) {
+    return evidence;
+  }
+
+  const auto json = read_file(runtime_report_path);
+  evidence.backend_kind = extract_json_string(json, "backend_kind");
+  evidence.accelerator_device = extract_json_string(json, "accelerator_device");
+  evidence.artifact_kind = extract_json_string(json, "artifact_kind");
+  evidence.style_prompt_mode = extract_json_string(json, "style_prompt_mode");
+  evidence.render_mode = extract_json_string(json, "render_mode");
+  evidence.provider = extract_json_string(json, "provider");
+  evidence.model_id = extract_json_string(json, "model_id");
+  evidence.fallback_reason = extract_json_string(json, "fallback_reason");
+  evidence.ai_active = extract_json_bool(json, "ai_active");
+  evidence.report_found = true;
+  return evidence;
+}
+
 bool write_probe_report(
   const ProbeOptions& options,
   const CompatibilityProfile& profile,
   const SessionLaunchRequest& request,
   const SessionLaunchResult& result,
+  const RuntimeEvidence& runtime_evidence,
   std::string_view failure_reason,
   bool runtime_started) {
   if (options.report_json.has_parent_path()) {
@@ -347,10 +447,24 @@ bool write_probe_report(
          << "  \"effective_pipeline_mode\": \"" << to_utf8(request.effective_pipeline_mode) << "\",\n"
          << "  \"effective_provider\": \"" << to_utf8(request.effective_provider) << "\",\n"
          << "  \"effective_profile_tier\": \"" << to_utf8(request.effective_profile_tier) << "\",\n"
-         << "  \"wrapper_hint\": \"" << to_utf8(profile.wrapper_hint) << "\",\n"
-         << "  \"session_file\": \"" << to_utf8(result.session_file) << "\",\n"
-         << "  \"session_report_path\": \"" << options.session_report.string() << "\",\n"
-         << "  \"compatibility_evidence_path\": \"" << options.report_json.string() << "\",\n"
+         << "  \"backend_kind\": \"" << runtime_evidence.backend_kind << "\",\n"
+         << "  \"accelerator_device\": \"" << runtime_evidence.accelerator_device << "\",\n"
+         << "  \"artifact_kind\": \"" << runtime_evidence.artifact_kind << "\",\n"
+         << "  \"style_prompt_mode\": \"" << runtime_evidence.style_prompt_mode << "\",\n"
+         << "  \"runtime_provider\": \"" << runtime_evidence.provider << "\",\n"
+         << "  \"runtime_model_id\": \"" << runtime_evidence.model_id << "\",\n"
+         << "  \"render_mode\": \"" << runtime_evidence.render_mode << "\",\n"
+         << "  \"runtime_fallback_reason\": \"" << runtime_evidence.fallback_reason << "\",\n"
+         << "  \"runtime_ai_active\": " << (runtime_evidence.ai_active ? "true" : "false") << ",\n"
+         << "  \"runtime_report_found\": " << (runtime_evidence.report_found ? "true" : "false") << ",\n"
+         << "  \"present_mode\": \"" << to_utf8(request.present_mode) << "\",\n"
+         << "  \"capture_source\": \"" << to_utf8(request.capture_source) << "\",\n"
+        << "  \"capture_target_pid\": " << result.capture_target_pid << ",\n"
+        << "  \"wrapper_hint\": \"" << to_utf8(profile.wrapper_hint) << "\",\n"
+        << "  \"session_file\": \"" << to_utf8(result.session_file) << "\",\n"
+        << "  \"session_report_path\": \"" << options.session_report.string() << "\",\n"
+        << "  \"compatibility_evidence_path\": \"" << options.report_json.string() << "\",\n"
+         << "  \"runtime_report_path\": \"" << to_utf8(request.runtime_report_path) << "\",\n"
          << "  \"failure_reason\": \"" << failure_reason << "\"\n"
          << "}\n";
   return stream.good();
@@ -391,7 +505,7 @@ int wmain(int argc, wchar_t** argv) {
 
   if (options->dry_run) {
     const SessionLaunchResult result{};
-    if (!write_probe_report(*options, *profile, request, result, "dry_run", false)) {
+    if (!write_probe_report(*options, *profile, request, result, RuntimeEvidence{}, "dry_run", false)) {
       std::wcerr << L"Failed to write dry-run report.\n";
       return EXIT_FAILURE;
     }
@@ -400,7 +514,7 @@ int wmain(int argc, wchar_t** argv) {
 
   if (!std::filesystem::exists(options->runtime_exe)) {
     SessionLaunchResult result{};
-    (void)write_probe_report(*options, *profile, request, result, "runtime_exe_missing", false);
+    (void)write_probe_report(*options, *profile, request, result, RuntimeEvidence{}, "runtime_exe_missing", false);
     std::wcerr << L"Runtime executable not found: " << options->runtime_exe << L'\n';
     return EXIT_FAILURE;
   }
@@ -411,8 +525,20 @@ int wmain(int argc, wchar_t** argv) {
   const std::string failure_reason = launched
                                        ? to_utf8(result.failure_reason)
                                        : (result.failure_reason.empty() ? "launch_failed" : to_utf8(result.failure_reason));
+  const auto runtime_report_path = std::filesystem::path(request.runtime_report_path);
+  const auto runtime_wait_budget = std::chrono::milliseconds(
+    static_cast<int>(request.runtime_duration_ms) + 4000);
+  const bool runtime_report_ready = wait_for_file(runtime_report_path, runtime_wait_budget);
+  const auto runtime_evidence = runtime_report_ready ? load_runtime_evidence(runtime_report_path) : RuntimeEvidence{};
 
-  if (!write_probe_report(*options, *profile, request, result, failure_reason, result.runtime_pid != 0)) {
+  if (!write_probe_report(
+        *options,
+        *profile,
+        request,
+        result,
+        runtime_evidence,
+        failure_reason,
+        result.runtime_pid != 0)) {
     std::wcerr << L"Failed to write compatibility report.\n";
     return EXIT_FAILURE;
   }

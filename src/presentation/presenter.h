@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include <d3d11.h>
 #include <dxgi1_6.h>
@@ -15,6 +16,12 @@ public:
 
   [[nodiscard]] bool initialize(ID3D11Device* device, HWND window_handle, std::uint32_t width, std::uint32_t height);
   [[nodiscard]] bool presentFrame(ID3D11Texture2D* source_texture, std::uint32_t width, std::uint32_t height);
+  [[nodiscard]] bool presentFrames(
+    ID3D11Texture2D* original_texture,
+    ID3D11Texture2D* processed_texture,
+    std::uint32_t width,
+    std::uint32_t height,
+    std::string_view present_mode);
   [[nodiscard]] IDXGISwapChain* swap_chain() const;
   void shutdown();
 

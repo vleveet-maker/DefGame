@@ -8,7 +8,9 @@
 
 #include "adaptive/profile_resolver.h"
 #include "compatibility/compatibility_catalog.h"
+#include "config/accelerator_backend_catalog.h"
 #include "config/game_catalog.h"
+#include "config/inference_profile_catalog.h"
 #include "gpu/adapter_catalog.h"
 #include "session/session_orchestrator.h"
 #include "session/session_request.h"
@@ -26,6 +28,11 @@ struct LauncherStateSnapshot {
   std::wstring effective_pipeline_mode;
   std::wstring effective_provider;
   std::wstring effective_profile_tier;
+  std::wstring effective_present_mode;
+  std::wstring effective_backend_kind;
+  std::wstring effective_accelerator_device;
+  std::wstring effective_artifact_kind;
+  std::wstring effective_style_prompt_mode;
   std::wstring adaptive_reason;
   std::wstring selected_support_tier;
   std::wstring selected_validation_lane;
@@ -48,6 +55,8 @@ public:
   void setSessionReportPath(std::filesystem::path session_report_path);
   void setAdaptiveRulesPath(std::filesystem::path adaptive_rules_path);
   void setCompatibilityProfilesPath(std::filesystem::path compatibility_profiles_path);
+  void setInferenceProfilesPath(std::filesystem::path inference_profiles_path);
+  void setAcceleratorProfilesPath(std::filesystem::path accelerator_profiles_path);
   bool selectGameById(std::wstring_view game_id);
   bool selectAdapterByIndex(int adapter_index);
   bool selectOverrideMode(std::wstring_view override_mode);
@@ -76,6 +85,8 @@ private:
   [[nodiscard]] session::SessionLaunchRequest buildLaunchRequest() const;
   void loadAdaptiveRules();
   void loadCompatibilityProfiles();
+  void loadInferenceProfiles();
+  void loadAcceleratorProfiles();
 
   HINSTANCE instance_{nullptr};
   HWND window_handle_{nullptr};
@@ -91,6 +102,10 @@ private:
   std::vector<adaptive::AdaptiveRule> adaptive_rules_;
   std::filesystem::path compatibility_profiles_path_;
   std::vector<compatibility::CompatibilityProfile> compatibility_profiles_;
+  std::filesystem::path inference_profiles_path_;
+  std::vector<config::InferenceProfile> inference_profiles_;
+  std::filesystem::path accelerator_profiles_path_;
+  std::vector<config::AcceleratorBackendProfile> accelerator_profiles_;
   std::filesystem::path runtime_exe_path_;
   std::filesystem::path session_report_path_;
   session::SessionOrchestrator orchestrator_{};

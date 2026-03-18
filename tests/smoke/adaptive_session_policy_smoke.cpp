@@ -268,6 +268,7 @@ int main() {
          "\"effective_pipeline_mode\"",
          "\"effective_provider\"",
          "\"effective_profile_tier\"",
+         "\"present_mode\"",
          "\"override_mode\"",
          "\"adaptive_reason\"",
          "\"adaptive_source\"",
@@ -279,8 +280,11 @@ int main() {
   }
 
   if (!contains_marker(auto_session, "\"override_mode\": \"auto\"") ||
+      !contains_marker(auto_session, "\"present_mode\": \"compare-vertical\"") ||
       !contains_marker(speed_session, "\"override_mode\": \"prefer-speed\"") ||
-      !contains_marker(quality_session, "\"override_mode\": \"prefer-quality\"")) {
+      !contains_marker(speed_session, "\"present_mode\": \"compare-vertical\"") ||
+      !contains_marker(quality_session, "\"override_mode\": \"prefer-quality\"") ||
+      !contains_marker(quality_session, "\"present_mode\": \"compare-vertical\"")) {
     std::cerr << "Launcher did not persist override mode metadata.\n";
     return EXIT_FAILURE;
   }

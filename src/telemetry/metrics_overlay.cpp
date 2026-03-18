@@ -15,6 +15,10 @@ std::wstring widen(const std::string& value) {
 
 MetricsOverlay::MetricsOverlay(std::wstring base_title) : base_title_(std::move(base_title)) {}
 
+void MetricsOverlay::setBaseTitle(std::wstring base_title) {
+  base_title_ = std::move(base_title);
+}
+
 void MetricsOverlay::maybeUpdate(HWND window_handle, const std::string& backend, const FrameMetricsSnapshot& snapshot) {
   const auto now = std::chrono::steady_clock::now();
   if (last_update_.time_since_epoch().count() != 0 &&

@@ -173,8 +173,12 @@ int main() {
       !contains_marker(report_json, "\"validation_lane\": \"ultra9-functional\"") ||
       !contains_marker(report_json, "\"session_started\": true") ||
       !contains_marker(report_json, "\"runtime_started\": true") ||
+      !contains_marker(report_json, "\"runtime_report_found\": true") ||
+      !contains_marker(report_json, "\"backend_kind\": \"baseline\"") ||
+      !contains_marker(report_json, "\"render_mode\": \"baseline\"") ||
       !contains_marker(report_json, "\"effective_pipeline_mode\": \"baseline\"") ||
       !contains_marker(report_json, "\"effective_provider\": \"baseline\"") ||
+      !contains_marker(report_json, "\"present_mode\": \"compare-vertical\"") ||
       !contains_marker(report_json, "\"wrapper_hint\": \"none\"") ||
       !contains_marker(report_json, "\"failure_reason\": \"\"")) {
     std::cerr << "Compatibility report is missing required markers.\nJSON:\n" << report_json << '\n';
@@ -184,6 +188,7 @@ int main() {
   const std::string session_report_json = read_file(session_report_path);
   if (!contains_marker(session_report_json, "\"compatibility_profile_id\": \"compat.fake_game\"") ||
       !contains_marker(session_report_json, "\"support_tier\": \"supported-functional\"") ||
+      !contains_marker(session_report_json, "\"present_mode\": \"compare-vertical\"") ||
       !contains_marker(session_report_json, "\"notes_slug\": \"fake-game-smoke\"")) {
     std::cerr << "Session report is missing compatibility metadata.\nJSON:\n" << session_report_json << '\n';
     return EXIT_FAILURE;

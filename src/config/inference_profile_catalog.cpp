@@ -119,6 +119,7 @@ std::vector<InferenceProfile> LoadInferenceProfiles(std::wstring_view ini_path_v
     profile.tier = read_ini_value(section, L"tier", ini_path);
     profile.model_id = trim_ascii(to_utf8(read_ini_value(section, L"model_id", ini_path)));
     profile.model_path = read_ini_value(section, L"model_path", ini_path);
+    profile.accelerator_backend_id = read_ini_value(section, L"accelerator_backend", ini_path);
     profile.internal_width = parse_u32(read_ini_value(section, L"internal_width", ini_path));
     profile.internal_height = parse_u32(read_ini_value(section, L"internal_height", ini_path));
     profile.preferred_provider = normalize_ascii(to_utf8(read_ini_value(section, L"preferred_provider", ini_path)));

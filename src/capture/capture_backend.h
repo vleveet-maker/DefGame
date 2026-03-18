@@ -12,6 +12,7 @@ namespace defgame::runtime::capture {
 
 enum class CaptureBackendKind {
   Auto,
+  Window,
   Wgc,
   DxgiDuplication,
 };
@@ -29,6 +30,8 @@ struct CaptureContext {
   ID3D11DeviceContext* device_context{nullptr};
   HWND window_handle{nullptr};
   std::string source{"desktop"};
+  std::uint32_t capture_target_pid{0};
+  HWND capture_target_window{nullptr};
   std::uint32_t synthetic_width{1280};
   std::uint32_t synthetic_height{720};
 };

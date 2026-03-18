@@ -117,19 +117,42 @@ std::wstring default_working_directory(const SessionLaunchRequest& request) {
   return std::filesystem::path(request.exe_path).parent_path().wstring();
 }
 
+std::wstring absolutize_path(std::wstring value) {
+  if (value.empty()) {
+    return value;
+  }
+  return std::filesystem::absolute(std::filesystem::path(std::move(value))).wstring();
+}
+
 std::filesystem::path active_session_path_for(std::wstring_view runtime_exe_path) {
-  const std::filesystem::path runtime_path{std::wstring(runtime_exe_path)};
+  const std::filesystem::path runtime_path = std::filesystem::absolute(std::filesystem::path(std::wstring(runtime_exe_path)));
   return runtime_path.parent_path().parent_path() / "session" / "active-session.json";
 }
 
 std::filesystem::path inference_config_path_for(std::wstring_view runtime_exe_path) {
-  const std::filesystem::path runtime_path{std::wstring(runtime_exe_path)};
+  const std::filesystem::path runtime_path = std::filesystem::absolute(std::filesystem::path(std::wstring(runtime_exe_path)));
   const auto exe_dir = runtime_path.parent_path();
   const auto project_root_candidate = exe_dir.parent_path().parent_path() / "config" / "inference_profiles.ini";
   if (std::filesystem::exists(project_root_candidate)) {
     return project_root_candidate;
   }
   return exe_dir.parent_path() / "config" / "inference_profiles.ini";
+}
+
+std::filesystem::path accelerator_config_path_for(std::wstring_view runtime_exe_path) {
+  const std::filesystem::path runtime_path = std::filesystem::absolute(std::filesystem::path(std::wstring(runtime_exe_path)));
+  const auto exe_dir = runtime_path.parent_path();
+  const auto project_root_candidate = exe_dir.parent_path().parent_path() / "config" / "accelerator_backends.ini";
+  if (std::filesystem::exists(project_root_candidate)) {
+    return project_root_candidate;
+  }
+  return exe_dir.parent_path() / "config" / "accelerator_backends.ini";
+}
+
+std::filesystem::path default_runtime_report_path_for(std::wstring_view runtime_exe_path, std::wstring_view game_id) {
+  const std::filesystem::path runtime_path = std::filesystem::absolute(std::filesystem::path(std::wstring(runtime_exe_path)));
+  const std::wstring report_stem = std::wstring(game_id).empty() ? L"runtime-session" : std::wstring(game_id);
+  return runtime_path.parent_path().parent_path() / "reports" / (report_stem + L"-runtime.json");
 }
 
 std::wstring build_game_command_line(const SessionLaunchRequest& request) {
@@ -144,20 +167,41 @@ std::wstring build_game_command_line(const SessionLaunchRequest& request) {
 std::wstring build_runtime_command_line(
   std::wstring_view runtime_exe_path,
   std::wstring_view session_file_path,
-  const SessionLaunchRequest& request) {
-  const std::wstring inference_config_path = inference_config_path_for(runtime_exe_path).wstring();
+  const SessionLaunchRequest& request,
+  std::uint32_t capture_target_pid) {
+  const std::wstring inference_config_path =
+    (request.inference_config_path.empty() ? inference_config_path_for(runtime_exe_path).wstring()
+                                           : request.inference_config_path);
+  const std::wstring accelerator_config_path =
+    (request.accelerator_config_path.empty() ? accelerator_config_path_for(runtime_exe_path).wstring()
+                                             : request.accelerator_config_path);
+  const std::wstring runtime_report_path =
+    request.runtime_report_path.empty() ? default_runtime_report_path_for(runtime_exe_path, request.game_id).wstring()
+                                        : request.runtime_report_path;
   std::wstring command_line = quote_argument(runtime_exe_path);
   command_line += L" --source ";
   command_line += quote_argument(request.capture_source.empty() ? L"desktop" : request.capture_source);
+  if (capture_target_pid != 0U) {
+    command_line += L" --capture-target-pid ";
+    command_line += quote_argument(std::to_wstring(capture_target_pid));
+  }
   command_line += L" --backend ";
   command_line += quote_argument(request.backend.empty() ? L"auto" : request.backend);
-  command_line += L" --duration-ms 0 --metrics-overlay on";
+  command_line += L" --duration-ms ";
+  command_line += quote_argument(std::to_wstring(request.runtime_duration_ms));
+  command_line += L" --metrics-overlay on";
   command_line += L" --pipeline ";
   command_line += quote_argument(request.effective_pipeline_mode.empty() ? L"baseline" : request.effective_pipeline_mode);
   command_line += L" --provider ";
   command_line += quote_argument(request.effective_provider.empty() ? L"auto" : request.effective_provider);
+  command_line += L" --present-mode ";
+  command_line += quote_argument(request.present_mode.empty() ? L"processed" : request.present_mode);
   command_line += L" --inference-config ";
   command_line += quote_argument(inference_config_path);
+  command_line += L" --accelerator-config ";
+  command_line += quote_argument(accelerator_config_path);
+  command_line += L" --report-json ";
+  command_line += quote_argument(runtime_report_path);
   command_line += L" --session-file ";
   command_line += quote_argument(session_file_path);
   command_line += L" --game-id ";
@@ -232,6 +276,8 @@ bool SessionOrchestrator::Launch(
   last_result_.effective_pipeline_mode = request.effective_pipeline_mode;
   last_result_.effective_provider = request.effective_provider;
   last_result_.effective_profile_tier = request.effective_profile_tier;
+  last_result_.present_mode = request.present_mode;
+  last_result_.capture_source = request.capture_source.empty() ? L"desktop" : request.capture_source;
   last_result_.compatibility_profile_id = request.compatibility_profile_id;
   last_result_.support_tier = request.support_tier;
   last_result_.validation_lane = request.validation_lane;
@@ -267,14 +313,40 @@ bool SessionOrchestrator::Launch(
   }
 
   last_result_.game_pid = game_process.dwProcessId;
+  last_result_.capture_target_pid =
+    last_result_.capture_source == L"game-window" ? game_process.dwProcessId : 0U;
   CloseHandle(game_process.hThread);
+
+  SessionLaunchRequest runtime_request = request;
+  runtime_request.capture_target_pid = last_result_.capture_target_pid;
+  if (runtime_request.inference_config_path.empty()) {
+    runtime_request.inference_config_path = inference_config_path_for(runtime_exe_path).wstring();
+  } else {
+    runtime_request.inference_config_path = absolutize_path(std::move(runtime_request.inference_config_path));
+  }
+  if (runtime_request.accelerator_config_path.empty()) {
+    runtime_request.accelerator_config_path = accelerator_config_path_for(runtime_exe_path).wstring();
+  } else {
+    runtime_request.accelerator_config_path = absolutize_path(std::move(runtime_request.accelerator_config_path));
+  }
+  if (runtime_request.runtime_report_path.empty()) {
+    runtime_request.runtime_report_path =
+      default_runtime_report_path_for(runtime_exe_path, runtime_request.game_id).wstring();
+  } else {
+    runtime_request.runtime_report_path = absolutize_path(std::move(runtime_request.runtime_report_path));
+  }
+  (void)WriteActiveSessionJson(runtime_request, last_result_.session_file);
 
   PROCESS_INFORMATION runtime_process{};
   const std::wstring runtime_path(runtime_exe_path);
   const std::wstring runtime_working_directory = std::filesystem::path(runtime_path).parent_path().wstring();
   if (!launch_process(
         runtime_path,
-        build_runtime_command_line(runtime_path, last_result_.session_file, request),
+        build_runtime_command_line(
+          runtime_path,
+          last_result_.session_file,
+          runtime_request,
+          last_result_.capture_target_pid),
         runtime_working_directory,
         runtime_process)) {
     last_result_.failure_reason = L"runtime_launch_failed";
@@ -368,6 +440,9 @@ bool SessionOrchestrator::write_session_report(std::wstring_view session_report_
          << "  \"effective_provider\": \"" << escape_json(to_utf8(last_result_.effective_provider)) << "\",\n"
          << "  \"effective_profile_tier\": \""
          << escape_json(to_utf8(last_result_.effective_profile_tier)) << "\",\n"
+         << "  \"present_mode\": \"" << escape_json(to_utf8(last_result_.present_mode)) << "\",\n"
+         << "  \"capture_source\": \"" << escape_json(to_utf8(last_result_.capture_source)) << "\",\n"
+         << "  \"capture_target_pid\": " << last_result_.capture_target_pid << ",\n"
          << "  \"compatibility_profile_id\": \""
          << escape_json(to_utf8(last_result_.compatibility_profile_id)) << "\",\n"
          << "  \"support_tier\": \"" << escape_json(to_utf8(last_result_.support_tier)) << "\",\n"

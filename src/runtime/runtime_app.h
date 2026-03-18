@@ -36,6 +36,7 @@ struct RuntimeConfig {
   bool benchmark_mode{false};
   std::uint32_t frame_limit{0};
   std::uint32_t warmup_frames{0};
+  std::uint32_t capture_target_pid{0};
   std::string report_json_path{};
   std::string game_id{};
   std::string profile_tier{};
@@ -51,7 +52,9 @@ struct RuntimeConfig {
   std::wstring session_file_path{};
   std::string pipeline_mode{"baseline"};
   std::string provider{"auto"};
+  std::string present_mode{"processed"};
   std::wstring inference_config_path{};
+  std::wstring accelerator_config_path{};
 };
 
 class RuntimeApp {
@@ -67,6 +70,9 @@ private:
   [[nodiscard]] bool initialize_backend();
   [[nodiscard]] bool initialize_ai_pipeline();
   [[nodiscard]] bool applyAdaptiveDowngrade();
+  void maybeResizeWindowToContent(std::uint32_t frame_width, std::uint32_t frame_height);
+  void syncRuntimeTitle();
+  void logPipelineState() const;
   void maybeApplyAdaptiveTelemetry(const telemetry::FrameMetricsSnapshot& snapshot);
   void log(const std::string& message) const;
 
@@ -83,6 +89,7 @@ private:
   std::string active_latency_mode_{};
   std::string adaptive_runtime_event_{"none"};
   bool adaptive_adjustment_applied_{false};
+  bool window_size_adjusted_{false};
 };
 
 }  // namespace defgame::runtime

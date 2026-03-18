@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <dxgi1_2.h>
@@ -17,6 +18,65 @@ namespace defgame::runtime::capture {
 namespace {
 
 using Microsoft::WRL::ComPtr;
+
+#ifndef PW_RENDERFULLCONTENT
+#define PW_RENDERFULLCONTENT 0x00000002
+#endif
+
+struct WindowSearchState {
+  DWORD target_pid{0};
+  HWND best_window{nullptr};
+  std::int64_t best_area{0};
+};
+
+bool is_window_capture_candidate(HWND window_handle, DWORD target_pid) {
+  DWORD process_id = 0;
+  GetWindowThreadProcessId(window_handle, &process_id);
+  if (target_pid != 0 && process_id != target_pid) {
+    return false;
+  }
+  if (!IsWindowVisible(window_handle) || IsIconic(window_handle)) {
+    return false;
+  }
+
+  RECT window_rect{};
+  if (!GetWindowRect(window_handle, &window_rect)) {
+    return false;
+  }
+
+  return window_rect.right > window_rect.left && window_rect.bottom > window_rect.top;
+}
+
+BOOL CALLBACK enumerate_windows_for_pid(HWND window_handle, LPARAM lparam) {
+  auto* state = reinterpret_cast<WindowSearchState*>(lparam);
+  if (state == nullptr || !is_window_capture_candidate(window_handle, state->target_pid)) {
+    return TRUE;
+  }
+
+  RECT window_rect{};
+  GetWindowRect(window_handle, &window_rect);
+  const auto area = static_cast<std::int64_t>(window_rect.right - window_rect.left) *
+                    static_cast<std::int64_t>(window_rect.bottom - window_rect.top);
+  const bool unowned_window = GetWindow(window_handle, GW_OWNER) == nullptr;
+  const auto scored_area = unowned_window ? area + (1LL << 40) : area;
+  if (scored_area > state->best_area) {
+    state->best_area = scored_area;
+    state->best_window = window_handle;
+  }
+
+  return TRUE;
+}
+
+HWND find_best_window_for_pid(DWORD target_pid) {
+  if (target_pid == 0) {
+    return nullptr;
+  }
+
+  WindowSearchState state{};
+  state.target_pid = target_pid;
+  EnumWindows(enumerate_windows_for_pid, reinterpret_cast<LPARAM>(&state));
+  return state.best_window;
+}
 
 class SyntheticFrameGenerator {
 public:
@@ -81,6 +141,188 @@ private:
   std::uint32_t width_{1280};
   std::uint32_t height_{720};
   std::uint64_t frame_counter_{0};
+};
+
+class WindowCaptureBackend final : public ICaptureBackend {
+public:
+  ~WindowCaptureBackend() override {
+    shutdown();
+  }
+
+  bool initialize(const CaptureContext& context, std::string& reason) override {
+    context_ = context;
+    device_ = context.device;
+    context_device_ = context.device_context;
+    target_window_ = context.capture_target_window;
+    target_pid_ = context.capture_target_pid;
+
+    if (context.source != "game-window") {
+      reason = "window_source_not_requested";
+      return false;
+    }
+    if (target_window_ == nullptr && target_pid_ == 0U) {
+      reason = "window_capture_target_missing";
+      return false;
+    }
+
+    if (resolve_target_window(1U)) {
+      reason = "window_capture_ready";
+    } else {
+      reason = "window_capture_waiting_for_target";
+    }
+    return true;
+  }
+
+  bool tryAcquireFrame(FramePacket& frame, std::uint32_t timeout_ms) override {
+    if (!resolve_target_window(timeout_ms)) {
+      return false;
+    }
+
+    RECT window_rect{};
+    if (!GetWindowRect(target_window_, &window_rect)) {
+      return false;
+    }
+
+    const auto width = static_cast<std::uint32_t>(window_rect.right - window_rect.left);
+    const auto height = static_cast<std::uint32_t>(window_rect.bottom - window_rect.top);
+    if (width == 0U || height == 0U) {
+      return false;
+    }
+    if (!ensure_surfaces(width, height)) {
+      return false;
+    }
+
+    HDC window_dc = GetWindowDC(target_window_);
+    if (window_dc == nullptr) {
+      return false;
+    }
+
+    const bool print_window_ok = PrintWindow(target_window_, memory_dc_, PW_RENDERFULLCONTENT) == TRUE;
+    const bool bitblt_ok =
+      print_window_ok || BitBlt(memory_dc_, 0, 0, static_cast<int>(width), static_cast<int>(height), window_dc, 0, 0,
+                                SRCCOPY | CAPTUREBLT) == TRUE;
+    ReleaseDC(target_window_, window_dc);
+    if (!bitblt_ok) {
+      return false;
+    }
+
+    GdiFlush();
+    context_device_->UpdateSubresource(
+      texture_.Get(),
+      0,
+      nullptr,
+      pixel_data_,
+      static_cast<UINT>(width * sizeof(std::uint32_t)),
+      0);
+
+    frame.texture = texture_;
+    frame.format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    frame.width = width;
+    frame.height = height;
+    frame.rotated = false;
+    return true;
+  }
+
+  void shutdown() override {
+    texture_.Reset();
+    release_bitmap();
+    target_window_ = nullptr;
+  }
+
+  CaptureBackendKind kind() const override {
+    return CaptureBackendKind::Window;
+  }
+
+private:
+  bool resolve_target_window(std::uint32_t timeout_ms) {
+    if (target_window_ != nullptr && is_window_capture_candidate(target_window_, target_pid_)) {
+      return true;
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+    do {
+      target_window_ = find_best_window_for_pid(target_pid_);
+      if (target_window_ != nullptr) {
+        return true;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    } while (std::chrono::steady_clock::now() < deadline);
+
+    return false;
+  }
+
+  bool ensure_surfaces(std::uint32_t width, std::uint32_t height) {
+    if (texture_ != nullptr && cached_desc_.Width == width && cached_desc_.Height == height && memory_dc_ != nullptr &&
+        dib_bitmap_ != nullptr && pixel_data_ != nullptr) {
+      return true;
+    }
+
+    release_bitmap();
+    texture_.Reset();
+
+    cached_desc_ = {};
+    cached_desc_.Width = width;
+    cached_desc_.Height = height;
+    cached_desc_.MipLevels = 1;
+    cached_desc_.ArraySize = 1;
+    cached_desc_.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    cached_desc_.SampleDesc.Count = 1;
+    cached_desc_.Usage = D3D11_USAGE_DEFAULT;
+    cached_desc_.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    if (FAILED(device_->CreateTexture2D(&cached_desc_, nullptr, &texture_))) {
+      return false;
+    }
+
+    memory_dc_ = CreateCompatibleDC(nullptr);
+    if (memory_dc_ == nullptr) {
+      release_bitmap();
+      return false;
+    }
+
+    BITMAPINFO bitmap_info{};
+    bitmap_info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bitmap_info.bmiHeader.biWidth = static_cast<LONG>(width);
+    bitmap_info.bmiHeader.biHeight = -static_cast<LONG>(height);
+    bitmap_info.bmiHeader.biPlanes = 1;
+    bitmap_info.bmiHeader.biBitCount = 32;
+    bitmap_info.bmiHeader.biCompression = BI_RGB;
+    dib_bitmap_ = CreateDIBSection(memory_dc_, &bitmap_info, DIB_RGB_COLORS, &pixel_data_, nullptr, 0);
+    if (dib_bitmap_ == nullptr || pixel_data_ == nullptr) {
+      release_bitmap();
+      return false;
+    }
+
+    selected_bitmap_ = SelectObject(memory_dc_, dib_bitmap_);
+    return selected_bitmap_ != nullptr && selected_bitmap_ != HGDI_ERROR;
+  }
+
+  void release_bitmap() {
+    if (memory_dc_ != nullptr && selected_bitmap_ != nullptr && selected_bitmap_ != HGDI_ERROR) {
+      SelectObject(memory_dc_, selected_bitmap_);
+      selected_bitmap_ = nullptr;
+    }
+    if (dib_bitmap_ != nullptr) {
+      DeleteObject(dib_bitmap_);
+      dib_bitmap_ = nullptr;
+    }
+    if (memory_dc_ != nullptr) {
+      DeleteDC(memory_dc_);
+      memory_dc_ = nullptr;
+    }
+    pixel_data_ = nullptr;
+  }
+
+  CaptureContext context_{};
+  ComPtr<ID3D11Device> device_;
+  ComPtr<ID3D11DeviceContext> context_device_;
+  ComPtr<ID3D11Texture2D> texture_;
+  D3D11_TEXTURE2D_DESC cached_desc_{};
+  HWND target_window_{nullptr};
+  DWORD target_pid_{0};
+  HDC memory_dc_{nullptr};
+  HBITMAP dib_bitmap_{nullptr};
+  HGDIOBJ selected_bitmap_{nullptr};
+  void* pixel_data_{nullptr};
 };
 
 class WgcCaptureBackend final : public ICaptureBackend {
@@ -260,6 +502,8 @@ private:
 
 std::unique_ptr<ICaptureBackend> CreateCaptureBackend(CaptureBackendKind kind) {
   switch (kind) {
+    case CaptureBackendKind::Window:
+      return std::make_unique<WindowCaptureBackend>();
     case CaptureBackendKind::Wgc:
       return std::make_unique<WgcCaptureBackend>();
     case CaptureBackendKind::DxgiDuplication:
@@ -274,6 +518,8 @@ const char* ToString(CaptureBackendKind kind) {
   switch (kind) {
     case CaptureBackendKind::Auto:
       return "auto";
+    case CaptureBackendKind::Window:
+      return "window";
     case CaptureBackendKind::Wgc:
       return "wgc";
     case CaptureBackendKind::DxgiDuplication:

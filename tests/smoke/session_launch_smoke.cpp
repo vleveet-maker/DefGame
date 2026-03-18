@@ -17,6 +17,7 @@ constexpr const char* kJsonKeys[] = {
   "session_file",
   "launched_game_id",
   "launched_quality_tier",
+  "present_mode",
   "style_prompt",
 };
 
@@ -255,9 +256,20 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  if (extract_json_string(json, "present_mode") != "compare-vertical") {
+    std::cerr << "Unexpected present_mode.\nJSON:\n" << json << '\n';
+    return EXIT_FAILURE;
+  }
+
   const auto session_file = extract_json_string(json, "session_file");
   if (session_file.empty() || !std::filesystem::exists(std::filesystem::path(session_file))) {
     std::cerr << "Session file was not created.\nJSON:\n" << json << '\n';
+    return EXIT_FAILURE;
+  }
+
+  const std::string session_json = read_file(std::filesystem::path(session_file));
+  if (session_json.find("\"present_mode\": \"compare-vertical\"") == std::string::npos) {
+    std::cerr << "Active session JSON is missing compare mode.\nJSON:\n" << session_json << '\n';
     return EXIT_FAILURE;
   }
 

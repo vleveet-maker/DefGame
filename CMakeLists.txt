@@ -62,17 +62,27 @@ function(defgame_apply_runtime_target_settings target_name)
                 "${DEFGAME_ONNXRUNTIME_TENSORRT_DLL}"
                 "$<TARGET_FILE_DIR:${target_name}>")
     endif()
+    foreach(extra_dll IN LISTS DEFGAME_ONNXRUNTIME_EXTRA_DLLS)
+      add_custom_command(
+        TARGET ${target_name}
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${extra_dll}"
+                "$<TARGET_FILE_DIR:${target_name}>")
+    endforeach()
   endif()
 endfunction()
 
 add_executable(defgame_app
   src/app/main.cpp
   src/capture/capture_backend.cpp
+  src/config/accelerator_backend_catalog.cpp
   src/config/inference_profile_catalog.cpp
   src/presentation/presenter.cpp
   src/telemetry/metrics_overlay.cpp
   src/telemetry/frame_metrics.cpp
   src/runtime/ai_pipeline.cpp
+  src/runtime/diagnostic_remaster.cpp
   src/runtime/runtime_app.cpp
 )
 
@@ -101,11 +111,13 @@ set_tests_properties(smoke_metrics_pipeline PROPERTIES LABELS "smoke;phase1")
 add_executable(defgame_benchmark
   src/tools/benchmark_cli.cpp
   src/capture/capture_backend.cpp
+  src/config/accelerator_backend_catalog.cpp
   src/config/inference_profile_catalog.cpp
   src/presentation/presenter.cpp
   src/telemetry/frame_metrics.cpp
   src/telemetry/metrics_overlay.cpp
   src/runtime/ai_pipeline.cpp
+  src/runtime/diagnostic_remaster.cpp
   src/runtime/runtime_app.cpp
 )
 
@@ -116,7 +128,9 @@ add_executable(defgame_launcher
   src/launcher/launcher_window.cpp
   src/adaptive/profile_resolver.cpp
   src/compatibility/compatibility_catalog.cpp
+  src/config/accelerator_backend_catalog.cpp
   src/config/game_catalog.cpp
+  src/config/inference_profile_catalog.cpp
   src/gpu/adapter_catalog.cpp
   src/session/session_request.cpp
   src/session/session_orchestrator.cpp
@@ -143,6 +157,13 @@ add_executable(fake_game_fixture
 
 target_include_directories(fake_game_fixture PRIVATE src)
 target_compile_definitions(fake_game_fixture PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+add_executable(fake_window_game_fixture
+  tests/fixtures/fake_window_game.cpp
+)
+
+target_include_directories(fake_window_game_fixture PRIVATE src)
+target_compile_definitions(fake_window_game_fixture PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
 add_executable(smoke_session_launch
   tests/smoke/session_launch_smoke.cpp
@@ -176,6 +197,34 @@ add_dependencies(smoke_benchmark_ai_contract defgame_benchmark)
 
 add_test(NAME smoke_benchmark_ai_contract COMMAND smoke_benchmark_ai_contract)
 set_tests_properties(smoke_benchmark_ai_contract PROPERTIES LABELS "smoke;phase3")
+
+add_executable(smoke_diagnostic_remaster_contract
+  tests/smoke/diagnostic_remaster_contract_smoke.cpp
+  src/runtime/diagnostic_remaster.cpp
+)
+
+target_include_directories(smoke_diagnostic_remaster_contract PRIVATE src)
+target_compile_definitions(
+  smoke_diagnostic_remaster_contract
+  PRIVATE
+    WIN32_LEAN_AND_MEAN
+    NOMINMAX
+    UNICODE
+    _UNICODE)
+
+add_test(NAME smoke_diagnostic_remaster_contract COMMAND smoke_diagnostic_remaster_contract)
+set_tests_properties(smoke_diagnostic_remaster_contract PROPERTIES LABELS "smoke;phase5")
+
+add_executable(smoke_window_capture_compare
+  tests/smoke/window_capture_compare_smoke.cpp
+)
+
+target_include_directories(smoke_window_capture_compare PRIVATE src)
+target_compile_definitions(smoke_window_capture_compare PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+add_dependencies(smoke_window_capture_compare defgame_benchmark fake_window_game_fixture)
+
+add_test(NAME smoke_window_capture_compare COMMAND smoke_window_capture_compare)
+set_tests_properties(smoke_window_capture_compare PROPERTIES LABELS "smoke;phase5;phase05.1")
 
 add_executable(smoke_adaptive_profile_resolver
   tests/smoke/adaptive_profile_resolver_smoke.cpp

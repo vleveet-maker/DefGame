@@ -17,10 +17,17 @@ constexpr const char* kJsonKeys[] = {
   "backend",
   "source",
   "frame_count",
+  "present_mode",
   "pipeline_mode",
   "provider",
   "model_id",
+  "backend_kind",
+  "accelerator_device",
+  "artifact_kind",
+  "render_mode",
   "fallback_reason",
+  "style_prompt_mode",
+  "style_prompt_applied",
   "ai_active",
 };
 
@@ -120,6 +127,8 @@ bool run_benchmark(const std::string& arguments, std::string& output) {
 int main() {
   const auto exe_dir = current_directory();
   const auto fixture_path = exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "inference_profiles.ini";
+  const auto accelerator_fixture =
+    exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "accelerator_backends.ini";
   const auto baseline_report = exe_dir / ("benchmark-baseline-" + std::to_string(GetCurrentProcessId()) + ".json");
   const auto ai_report = exe_dir / ("benchmark-ai-" + std::to_string(GetCurrentProcessId()) + ".json");
   const auto bypass_report = exe_dir / ("benchmark-bypass-" + std::to_string(GetCurrentProcessId()) + ".json");
@@ -129,7 +138,8 @@ int main() {
   std::ostringstream baseline_args;
   baseline_args << "--source test-window --backend auto --frames 60 --warmup-frames 5 "
                 << "--report-json \"" << baseline_report.string() << "\" --pipeline baseline "
-                << "--inference-config \"" << fixture_path.string() << '"';
+                << "--inference-config \"" << fixture_path.string() << "\" "
+                << "--accelerator-config \"" << accelerator_fixture.string() << '"';
   if (!run_benchmark(baseline_args.str(), output)) {
     std::cerr << "Baseline benchmark failed.\nOutput:\n" << output << '\n';
     return EXIT_FAILURE;
@@ -139,7 +149,8 @@ int main() {
   ai_args << "--source test-window --backend auto --frames 60 --warmup-frames 5 "
           << "--report-json \"" << ai_report.string() << "\" --pipeline ai --provider cpu "
           << "--profile-tier safe --style-prompt \"grim remaster\" "
-          << "--inference-config \"" << fixture_path.string() << '"';
+          << "--inference-config \"" << fixture_path.string() << "\" "
+          << "--accelerator-config \"" << accelerator_fixture.string() << '"';
   if (!run_benchmark(ai_args.str(), output)) {
     std::cerr << "AI benchmark failed.\nOutput:\n" << output << '\n';
     return EXIT_FAILURE;
@@ -148,7 +159,8 @@ int main() {
   std::ostringstream bypass_args;
   bypass_args << "--source test-window --backend auto --frames 60 --warmup-frames 5 "
               << "--report-json \"" << bypass_report.string() << "\" --pipeline bypass "
-              << "--inference-config \"" << fixture_path.string() << '"';
+              << "--inference-config \"" << fixture_path.string() << "\" "
+              << "--accelerator-config \"" << accelerator_fixture.string() << '"';
   if (!run_benchmark(bypass_args.str(), output)) {
     std::cerr << "Bypass benchmark failed.\nOutput:\n" << output << '\n';
     return EXIT_FAILURE;
@@ -169,6 +181,11 @@ int main() {
 
   if (!contains_marker(baseline_json, "\"pipeline_mode\": \"baseline\"") ||
       !contains_marker(baseline_json, "\"provider\": \"baseline\"") ||
+      !contains_marker(baseline_json, "\"backend_kind\": \"baseline\"") ||
+      !contains_marker(baseline_json, "\"present_mode\": \"processed\"") ||
+      !contains_marker(baseline_json, "\"render_mode\": \"baseline\"") ||
+      !contains_marker(baseline_json, "\"style_prompt_mode\": \"not_applicable\"") ||
+      !contains_marker(baseline_json, "\"style_prompt_applied\": false") ||
       !contains_marker(baseline_json, "\"ai_active\": false")) {
     std::cerr << "Baseline benchmark markers missing.\nJSON:\n" << baseline_json << '\n';
     return EXIT_FAILURE;
@@ -176,7 +193,14 @@ int main() {
 
   if (!contains_marker(ai_json, "\"pipeline_mode\": \"ai\"") ||
       !contains_marker(ai_json, "\"provider\": \"cpu\"") ||
-      !contains_marker(ai_json, "\"model_id\": \"stub-safe\"") ||
+      !contains_marker(ai_json, "\"backend_kind\": \"diagnostic_remaster\"") ||
+      !contains_marker(ai_json, "\"accelerator_device\": \"CPU\"") ||
+      !contains_marker(ai_json, "\"artifact_kind\": \"procedural_filter\"") ||
+      !contains_marker(ai_json, "\"present_mode\": \"processed\"") ||
+      !contains_marker(ai_json, "\"model_id\": \"diagnostic-fixed-remaster-safe\"") ||
+      !contains_marker(ai_json, "\"render_mode\": \"diagnostic_remaster\"") ||
+      !contains_marker(ai_json, "\"style_prompt_mode\": \"recorded_only\"") ||
+      !contains_marker(ai_json, "\"style_prompt_applied\": false") ||
       !contains_marker(ai_json, "\"ai_active\": true")) {
     std::cerr << "AI benchmark markers missing.\nJSON:\n" << ai_json << '\n';
     return EXIT_FAILURE;
@@ -184,6 +208,11 @@ int main() {
 
   if (!contains_marker(bypass_json, "\"pipeline_mode\": \"bypass\"") ||
       !contains_marker(bypass_json, "\"provider\": \"bypass\"") ||
+      !contains_marker(bypass_json, "\"backend_kind\": \"bypass\"") ||
+      !contains_marker(bypass_json, "\"present_mode\": \"processed\"") ||
+      !contains_marker(bypass_json, "\"render_mode\": \"bypass\"") ||
+      !contains_marker(bypass_json, "\"style_prompt_mode\": \"not_applicable\"") ||
+      !contains_marker(bypass_json, "\"style_prompt_applied\": false") ||
       !contains_marker(bypass_json, "\"fallback_reason\": \"forced_bypass\"") ||
       !contains_marker(bypass_json, "\"ai_active\": false")) {
     std::cerr << "Bypass benchmark markers missing.\nJSON:\n" << bypass_json << '\n';

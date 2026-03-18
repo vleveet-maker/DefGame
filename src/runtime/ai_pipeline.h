@@ -9,12 +9,13 @@
 #include <wrl/client.h>
 
 #include "capture/capture_backend.h"
+#include "config/accelerator_backend_catalog.h"
 #include "config/inference_profile_catalog.h"
+#include "runtime/diagnostic_remaster.h"
 #include "runtime/runtime_app.h"
 
 namespace defgame::runtime::inference {
 
-struct CpuImage;
 class IImageProcessor;
 
 struct PipelineState {
@@ -22,7 +23,13 @@ struct PipelineState {
   std::string requested_provider{"auto"};
   std::string active_provider{"baseline"};
   std::string model_id{"none"};
+  std::string backend_kind{"baseline"};
+  std::string accelerator_device{"baseline"};
+  std::string artifact_kind{"none"};
+  std::string render_mode{"baseline"};
   std::string fallback_reason{};
+  std::string style_prompt_mode{"not_applicable"};
+  bool style_prompt_applied{false};
   bool ai_active{false};
 };
 
@@ -48,6 +55,8 @@ private:
     const config::InferenceProfile& profile,
     std::string_view requested_provider,
     std::string& fallback_reason);
+  [[nodiscard]] config::AcceleratorBackendProfile resolveAcceleratorBackendProfile(
+    const config::InferenceProfile& profile) const;
   bool readTextureToCpuImage(const capture::FramePacket& input_frame, CpuImage& image) const;
   bool uploadCpuImageToTexture(const CpuImage& image, capture::FramePacket& output_frame) const;
   CpuImage resizeImage(const CpuImage& source, std::uint32_t width, std::uint32_t height) const;
@@ -59,8 +68,11 @@ private:
   std::function<void(const std::string&)> logger_;
   PipelineState state_{};
   std::wstring resolved_config_path_;
+  std::wstring resolved_accelerator_config_path_;
   std::vector<config::InferenceProfile> profiles_;
+  std::vector<config::AcceleratorBackendProfile> accelerator_profiles_;
   config::InferenceProfile active_profile_{};
+  config::AcceleratorBackendProfile active_backend_profile_{};
   std::unique_ptr<IImageProcessor> processor_;
 };
 

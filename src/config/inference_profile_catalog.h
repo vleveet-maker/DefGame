@@ -12,6 +12,7 @@ struct InferenceProfile {
   std::wstring tier;
   std::string model_id;
   std::wstring model_path;
+  std::wstring accelerator_backend_id;
   std::uint32_t internal_width{0};
   std::uint32_t internal_height{0};
   std::string preferred_provider;

@@ -18,6 +18,8 @@ struct LauncherOptions {
   std::filesystem::path catalog_file;
   std::filesystem::path adaptive_rules_file;
   std::filesystem::path compatibility_profiles_file;
+  std::filesystem::path inference_profiles_file;
+  std::filesystem::path accelerator_profiles_file;
   std::filesystem::path smoke_dump_state;
   std::wstring auto_start_game_id;
   int adapter_index{0};
@@ -63,6 +65,24 @@ std::filesystem::path default_compatibility_profiles_path() {
     return candidate;
   }
   return std::filesystem::current_path() / "config" / "compatibility_profiles.ini";
+}
+
+std::filesystem::path default_inference_profiles_path() {
+  const auto exe_dir = module_directory();
+  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "inference_profiles.ini";
+  if (std::filesystem::exists(candidate)) {
+    return candidate;
+  }
+  return std::filesystem::current_path() / "config" / "inference_profiles.ini";
+}
+
+std::filesystem::path default_accelerator_profiles_path() {
+  const auto exe_dir = module_directory();
+  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "accelerator_backends.ini";
+  if (std::filesystem::exists(candidate)) {
+    return candidate;
+  }
+  return std::filesystem::current_path() / "config" / "accelerator_backends.ini";
 }
 
 std::filesystem::path default_session_report_path() {
@@ -135,6 +155,11 @@ bool write_smoke_dump(
          << "  \"effective_pipeline_mode\": \"" << escape_json(to_utf8(state.effective_pipeline_mode)) << "\",\n"
          << "  \"effective_provider\": \"" << escape_json(to_utf8(state.effective_provider)) << "\",\n"
          << "  \"effective_profile_tier\": \"" << escape_json(to_utf8(state.effective_profile_tier)) << "\",\n"
+         << "  \"effective_present_mode\": \"" << escape_json(to_utf8(state.effective_present_mode)) << "\",\n"
+         << "  \"effective_backend_kind\": \"" << escape_json(to_utf8(state.effective_backend_kind)) << "\",\n"
+         << "  \"effective_accelerator_device\": \"" << escape_json(to_utf8(state.effective_accelerator_device)) << "\",\n"
+         << "  \"effective_artifact_kind\": \"" << escape_json(to_utf8(state.effective_artifact_kind)) << "\",\n"
+         << "  \"effective_style_prompt_mode\": \"" << escape_json(to_utf8(state.effective_style_prompt_mode)) << "\",\n"
          << "  \"adaptive_reason\": \"" << escape_json(to_utf8(state.adaptive_reason)) << "\",\n"
          << "  \"selected_support_tier\": \"" << escape_json(to_utf8(state.selected_support_tier)) << "\",\n"
          << "  \"selected_validation_lane\": \"" << escape_json(to_utf8(state.selected_validation_lane)) << "\",\n"
@@ -158,6 +183,8 @@ std::optional<LauncherOptions> parse_args(int argc, wchar_t** argv) {
   options.catalog_file = default_catalog_path();
   options.adaptive_rules_file = default_adaptive_rules_path();
   options.compatibility_profiles_file = default_compatibility_profiles_path();
+  options.inference_profiles_file = default_inference_profiles_path();
+  options.accelerator_profiles_file = default_accelerator_profiles_path();
 
   for (int index = 1; index < argc; ++index) {
     const std::wstring_view arg(argv[index]);
@@ -250,6 +277,8 @@ int wmain(int argc, wchar_t** argv) {
   defgame::launcher::LauncherWindow window(std::move(games), std::move(adapters));
   window.setAdaptiveRulesPath(options->adaptive_rules_file);
   window.setCompatibilityProfilesPath(options->compatibility_profiles_file);
+  window.setInferenceProfilesPath(options->inference_profiles_file);
+  window.setAcceleratorProfilesPath(options->accelerator_profiles_file);
   const bool show_window = options->smoke_dump_state.empty() && options->auto_start_game_id.empty();
   if (!window.initialize(GetModuleHandleW(nullptr), show_window)) {
     std::wcerr << L"Failed to initialize launcher window.\n";

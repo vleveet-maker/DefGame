@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -19,6 +20,9 @@ struct SessionLaunchResult {
   std::wstring effective_pipeline_mode;
   std::wstring effective_provider;
   std::wstring effective_profile_tier;
+  std::wstring present_mode;
+  std::wstring capture_source;
+  std::uint32_t capture_target_pid{0};
   std::wstring compatibility_profile_id;
   std::wstring support_tier;
   std::wstring validation_lane;

@@ -102,6 +102,7 @@ bool WriteActiveSessionJson(const SessionLaunchRequest& request, std::wstring_vi
          << "  \"effective_pipeline_mode\": \"" << escape_json(to_utf8(request.effective_pipeline_mode)) << "\",\n"
          << "  \"effective_provider\": \"" << escape_json(to_utf8(request.effective_provider)) << "\",\n"
          << "  \"effective_profile_tier\": \"" << escape_json(to_utf8(request.effective_profile_tier)) << "\",\n"
+         << "  \"present_mode\": \"" << escape_json(to_utf8(request.present_mode)) << "\",\n"
          << "  \"compatibility_profile_id\": \""
          << escape_json(to_utf8(request.compatibility_profile_id)) << "\",\n"
          << "  \"support_tier\": \"" << escape_json(to_utf8(request.support_tier)) << "\",\n"
@@ -117,7 +118,12 @@ bool WriteActiveSessionJson(const SessionLaunchRequest& request, std::wstring_vi
          << "  \"adaptive_max_latency_ms\": " << request.adaptive_max_latency_ms << ",\n"
          << "  \"style_prompt\": \"" << escape_json(to_utf8(request.style_prompt)) << "\",\n"
          << "  \"capture_source\": \"" << escape_json(to_utf8(request.capture_source)) << "\",\n"
-         << "  \"backend\": \"" << escape_json(to_utf8(request.backend)) << "\"\n"
+         << "  \"capture_target_pid\": " << request.capture_target_pid << ",\n"
+         << "  \"backend\": \"" << escape_json(to_utf8(request.backend)) << "\",\n"
+         << "  \"inference_config_path\": \"" << escape_json(to_utf8(request.inference_config_path)) << "\",\n"
+         << "  \"accelerator_config_path\": \"" << escape_json(to_utf8(request.accelerator_config_path)) << "\",\n"
+         << "  \"runtime_report_path\": \"" << escape_json(to_utf8(request.runtime_report_path)) << "\",\n"
+         << "  \"runtime_duration_ms\": " << request.runtime_duration_ms << "\n"
          << "}\n";
   return stream.good();
 }
