@@ -91,6 +91,35 @@ Plans:
 - [x] 05-01: Проверить и стабилизировать target games
 - [x] 05-02: Описать support matrix и game-specific quirks
 
+### Phase 05.1: Game Window Capture for Same-Screen Compare (INSERTED)
+
+**Goal**: Make same-screen compare capture the launched game window instead of the whole desktop
+**Requirements**: [COMP-01]
+**Depends on:** Phase 5
+**Success Criteria** (what must be TRUE):
+  1. Same-screen compare targets the launched game window instead of duplicating the full monitor output
+  2. Session and report artifacts persist `capture_source=game-window` and `capture_target_pid` truthfully
+  3. `Heroes IV` can be retested on one monitor without self-capture ambiguity
+**Plans:** 1 plans
+
+Plans:
+- [x] 05.1-01: Add game-window capture by PID/HWND and same-screen compare smoke coverage
+
+### Phase 05.1.1: Real Accelerator Backend for Ultra9 and RTX 4080M (INSERTED)
+
+**Goal:** Replace the current Ultra9 diagnostic filter with a real accelerator-backed enhancement path while preserving the later RTX 4080M route
+**Requirements**: [PIPE-02, COMP-01]
+**Depends on:** Phase 5.1
+**Success Criteria** (what must be TRUE):
+  1. On the current Ultra9 machine, the active `Heroes IV` lane uses a real accelerator-backed backend or reports a truthful fallback instead of silently staying on the diagnostic remaster filter
+  2. Launcher, runtime, benchmark, and compatibility evidence all expose `backend_kind`, `accelerator_device`, and prompt behavior truthfully
+  3. The later RTX 4080M path remains aligned with TensorRT rather than being thrown away while fixing the Ultra9 lane
+**Plans:** 2/2 plans complete
+
+Plans:
+- [x] 05.1.1-01: Externalize backend policy and truthful accelerator reporting
+- [x] 05.1.1-02: Integrate the first real Ultra9 backend while preserving RTX continuity
+
 ### Phase 6: V1 Acceptance
 **Goal**: РџРѕРґС‚РІРµСЂРґРёС‚СЊ, С‡С‚Рѕ MVP РґРµР№СЃС‚РІРёС‚РµР»СЊРЅРѕ РёРіСЂР°Р±РµР»РµРЅ Рё С†РµРЅРµРЅ РЅР° Р»РёС‡РЅРѕРј Р¶РµР»РµР·Рµ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ
 **Depends on**: Phase 5
@@ -108,7 +137,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 5.1 -> 5.1.1 -> 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -117,4 +146,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 3. AI Main Path | 2/2 | Complete | 2026-03-17 |
 | 4. Adaptive Profiles | 2/2 | Complete | 2026-03-17 |
 | 5. Game Compatibility | 2/2 | Awaiting human verification | - |
+| 5.1. Game Window Capture for Same-Screen Compare | 1/1 | Complete | 2026-03-17 |
+| 5.1.1. Real Accelerator Backend for Ultra9 and RTX 4080M | 2/2 | Complete | 2026-03-18 |
 | 6. V1 Acceptance | 0/2 | Not started | - |
