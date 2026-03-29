@@ -83,6 +83,30 @@ std::wstring read_ini_value(const std::wstring& section, const std::wstring& key
   return std::wstring(buffer.data(), written);
 }
 
+std::uint32_t parse_u32(const std::wstring& value, std::uint32_t fallback) {
+  if (value.empty()) {
+    return fallback;
+  }
+
+  try {
+    return static_cast<std::uint32_t>(std::stoul(value));
+  } catch (...) {
+    return fallback;
+  }
+}
+
+double parse_double(const std::wstring& value, double fallback) {
+  if (value.empty()) {
+    return fallback;
+  }
+
+  try {
+    return std::stod(value);
+  } catch (...) {
+    return fallback;
+  }
+}
+
 std::vector<std::wstring> load_sections(const std::wstring& ini_path) {
   std::vector<wchar_t> buffer(4096, L'\0');
   DWORD written = 0;
@@ -124,11 +148,18 @@ std::vector<AcceleratorBackendProfile> LoadAcceleratorBackendProfiles(std::wstri
     }
     profile.backend_kind = normalize_ascii(to_utf8(read_ini_value(section, L"backend_kind", ini_path)));
     profile.device_preference = trim_wide(read_ini_value(section, L"device_preference", ini_path));
+    profile.text_encode_device = trim_wide(read_ini_value(section, L"text_encode_device", ini_path));
+    profile.denoise_device = trim_wide(read_ini_value(section, L"denoise_device", ini_path));
+    profile.vae_device = trim_wide(read_ini_value(section, L"vae_device", ini_path));
     profile.artifact_kind = normalize_ascii(to_utf8(read_ini_value(section, L"artifact_kind", ini_path)));
     profile.artifact_path = trim_wide(read_ini_value(section, L"artifact_path", ini_path));
     profile.style_prompt_mode = normalize_ascii(to_utf8(read_ini_value(section, L"style_prompt_mode", ini_path)));
     profile.cache_dir = trim_wide(read_ini_value(section, L"cache_dir", ini_path));
     profile.load_config_json = trim_wide(read_ini_value(section, L"load_config_json", ini_path));
+    profile.performance_hint = trim_wide(read_ini_value(section, L"performance_hint", ini_path));
+    profile.num_inference_steps = parse_u32(read_ini_value(section, L"num_inference_steps", ini_path), 1);
+    profile.strength = parse_double(read_ini_value(section, L"strength", ini_path), 0.18);
+    profile.guidance_scale = parse_double(read_ini_value(section, L"guidance_scale", ini_path), 1.0);
     profiles.push_back(std::move(profile));
   }
 

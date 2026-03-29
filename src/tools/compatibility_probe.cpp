@@ -520,14 +520,23 @@ int wmain(int argc, wchar_t** argv) {
   }
 
   defgame::session::SessionOrchestrator orchestrator;
+  {
+    std::error_code cleanup_error;
+    std::filesystem::remove(request.runtime_report_path, cleanup_error);
+    std::filesystem::remove(options->session_report, cleanup_error);
+    std::filesystem::remove(options->report_json, cleanup_error);
+  }
   const bool launched = orchestrator.Launch(request, options->runtime_exe.wstring(), options->session_report.wstring());
   const auto& result = orchestrator.last_result();
   const std::string failure_reason = launched
                                        ? to_utf8(result.failure_reason)
                                        : (result.failure_reason.empty() ? "launch_failed" : to_utf8(result.failure_reason));
   const auto runtime_report_path = std::filesystem::path(request.runtime_report_path);
-  const auto runtime_wait_budget = std::chrono::milliseconds(
-    static_cast<int>(request.runtime_duration_ms) + 4000);
+  const auto runtime_startup_grace = request.effective_pipeline_mode == L"ai"
+                                       ? std::chrono::minutes(5)
+                                       : std::chrono::milliseconds(4000);
+  const auto runtime_wait_budget =
+    std::chrono::milliseconds(static_cast<int>(request.runtime_duration_ms)) + runtime_startup_grace;
   const bool runtime_report_ready = wait_for_file(runtime_report_path, runtime_wait_budget);
   const auto runtime_evidence = runtime_report_ready ? load_runtime_evidence(runtime_report_path) : RuntimeEvidence{};
 

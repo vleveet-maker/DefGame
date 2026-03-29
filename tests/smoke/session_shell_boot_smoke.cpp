@@ -1,3 +1,5 @@
+#include "test_paths.h"
+
 #include <windows.h>
 
 #include <filesystem>
@@ -15,6 +17,9 @@ constexpr const char* kJsonKeys[] = {
   "selected_game_id",
   "selected_quality_tier",
   "effective_present_mode",
+  "effective_artifact_path",
+  "effective_artifact_issue",
+  "effective_artifact_ready",
   "prompt_allows_free_text",
   "start_enabled",
 };
@@ -87,7 +92,7 @@ int main() {
 
   const auto exe_dir = current_directory();
   const auto launcher_path = exe_dir / "defgame_launcher.exe";
-  const auto fixture_path = exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "session_catalog.ini";
+  const auto fixture_path = defgame::tests::FixtureRoot(exe_dir) / "session_catalog.ini";
   const auto dump_path =
     exe_dir / ("session-shell-boot-" + std::to_string(GetCurrentProcessId()) + ".json");
   std::filesystem::remove(dump_path);

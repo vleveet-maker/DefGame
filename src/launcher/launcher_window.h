@@ -33,11 +33,14 @@ struct LauncherStateSnapshot {
   std::wstring effective_accelerator_device;
   std::wstring effective_artifact_kind;
   std::wstring effective_style_prompt_mode;
+  std::wstring effective_artifact_path;
+  std::wstring effective_artifact_issue;
   std::wstring adaptive_reason;
   std::wstring selected_support_tier;
   std::wstring selected_validation_lane;
   std::wstring selected_wrapper_hint;
   std::wstring selected_notes_slug;
+  bool effective_artifact_ready{false};
   bool prompt_allows_free_text{true};
   bool start_enabled{false};
 };

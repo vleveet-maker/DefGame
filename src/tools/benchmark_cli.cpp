@@ -83,22 +83,30 @@ std::filesystem::path module_directory() {
   return std::filesystem::path(buffer).parent_path();
 }
 
-std::filesystem::path default_inference_config_path() {
-  const auto exe_dir = module_directory();
-  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "inference_profiles.ini";
-  if (std::filesystem::exists(candidate)) {
-    return candidate;
+std::filesystem::path find_project_config_path(std::wstring_view filename) {
+  auto current = module_directory();
+  while (!current.empty()) {
+    const auto candidate = current / "config" / std::wstring(filename);
+    if (std::filesystem::exists(candidate)) {
+      return candidate;
+    }
+
+    const auto parent = current.parent_path();
+    if (parent == current) {
+      break;
+    }
+    current = parent;
   }
-  return std::filesystem::current_path() / "config" / "inference_profiles.ini";
+
+  return std::filesystem::current_path() / "config" / std::wstring(filename);
+}
+
+std::filesystem::path default_inference_config_path() {
+  return find_project_config_path(L"inference_profiles.ini");
 }
 
 std::filesystem::path default_accelerator_config_path() {
-  const auto exe_dir = module_directory();
-  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "accelerator_backends.ini";
-  if (std::filesystem::exists(candidate)) {
-    return candidate;
-  }
-  return std::filesystem::current_path() / "config" / "accelerator_backends.ini";
+  return find_project_config_path(L"accelerator_backends.ini");
 }
 
 void print_usage() {

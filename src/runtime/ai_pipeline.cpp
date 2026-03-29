@@ -7,8 +7,10 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -37,6 +39,7 @@ constexpr std::string_view kProviderBaseline = "baseline";
 constexpr std::string_view kProviderBypass = "bypass";
 constexpr std::string_view kBackendDiagnostic = "diagnostic_remaster";
 constexpr std::string_view kBackendOpenVino = "openvino";
+constexpr std::string_view kBackendOpenVinoGenAi = "openvino_genai";
 constexpr std::string_view kBackendDirectMl = "directml";
 constexpr std::string_view kBackendTensorRt = "tensorrt";
 constexpr std::string_view kBackendCpu = "cpu";
@@ -44,6 +47,7 @@ constexpr std::string_view kBackendBypass = "bypass";
 constexpr std::string_view kBackendBaseline = "baseline";
 constexpr std::string_view kArtifactProceduralFilter = "procedural_filter";
 constexpr std::string_view kArtifactOnnx = "onnx";
+constexpr std::string_view kArtifactPipelineDir = "pipeline_dir";
 constexpr std::string_view kArtifactNone = "none";
 constexpr std::string_view kStylePromptApplied = "applied";
 constexpr std::string_view kStylePromptRecordedOnly = "recorded_only";
@@ -131,6 +135,38 @@ std::wstring expand_environment_strings(std::wstring value) {
   return std::wstring(buffer.data(), written - 1);
 }
 
+std::string resolve_stage_device(std::wstring value, std::string_view fallback_device) {
+  const auto resolved = to_utf8(expand_environment_strings(std::move(value)));
+  if (!resolved.empty()) {
+    return resolved;
+  }
+  return std::string(fallback_device);
+}
+
+std::string format_device_route_label(
+  std::string shared_device,
+  std::string text_encode_device,
+  std::string denoise_device,
+  std::string vae_device) {
+  if (text_encode_device.empty()) {
+    text_encode_device = shared_device;
+  }
+  if (denoise_device.empty()) {
+    denoise_device = shared_device;
+  }
+  if (vae_device.empty()) {
+    vae_device = shared_device;
+  }
+
+  if (!text_encode_device.empty() &&
+      text_encode_device == denoise_device &&
+      denoise_device == vae_device) {
+    return text_encode_device;
+  }
+
+  return text_encode_device + "/" + denoise_device + "/" + vae_device;
+}
+
 bool starts_with_stub(std::wstring_view value) {
   return normalize_ascii(to_utf8(value)).starts_with("stub://");
 }
@@ -144,6 +180,163 @@ std::wstring first_non_empty(std::wstring primary, std::wstring_view fallback) {
 
 std::uint8_t clamp_u8(float value) {
   return static_cast<std::uint8_t>(std::clamp(value, 0.0f, 255.0f));
+}
+
+std::filesystem::path module_directory() {
+  std::wstring module_path(MAX_PATH, L'\0');
+  const DWORD written = GetModuleFileNameW(nullptr, module_path.data(), static_cast<DWORD>(module_path.size()));
+  module_path.resize(written);
+  return std::filesystem::path(module_path).parent_path();
+}
+
+std::filesystem::path worker_script_path() {
+  const auto exe_dir = module_directory();
+  const std::array<std::filesystem::path, 4> candidates{
+    exe_dir / "scripts" / "openvino_genai_worker.py",
+    exe_dir.parent_path() / "scripts" / "openvino_genai_worker.py",
+    exe_dir.parent_path().parent_path() / "scripts" / "openvino_genai_worker.py",
+    exe_dir.parent_path().parent_path().parent_path() / "scripts" / "openvino_genai_worker.py",
+  };
+  for (const auto& candidate : candidates) {
+    if (std::filesystem::exists(candidate)) {
+      return candidate;
+    }
+  }
+
+  const std::array<std::filesystem::path, 2> fallback_candidates{
+    std::filesystem::current_path() / "scripts" / "openvino_genai_worker.py",
+    exe_dir.parent_path() / "openvino_genai_worker.py",
+  };
+  for (const auto& candidate : fallback_candidates) {
+    if (std::filesystem::exists(candidate)) {
+      return candidate;
+    }
+  }
+  return candidates.front();
+}
+
+std::wstring utf8_to_wide(std::string_view value) {
+  if (value.empty()) {
+    return {};
+  }
+
+  const int required = MultiByteToWideChar(
+    CP_UTF8,
+    0,
+    value.data(),
+    static_cast<int>(value.size()),
+    nullptr,
+    0);
+  if (required <= 0) {
+    return {};
+  }
+
+  std::wstring output(static_cast<std::size_t>(required), L'\0');
+  MultiByteToWideChar(
+    CP_UTF8,
+    0,
+    value.data(),
+    static_cast<int>(value.size()),
+    output.data(),
+    required);
+  return output;
+}
+
+std::string escape_json(std::string_view value) {
+  std::string output;
+  output.reserve(value.size() + 16);
+  for (const char character : value) {
+    switch (character) {
+      case '\\':
+        output += "\\\\";
+        break;
+      case '"':
+        output += "\\\"";
+        break;
+      case '\n':
+        output += "\\n";
+        break;
+      case '\r':
+        output += "\\r";
+        break;
+      case '\t':
+        output += "\\t";
+        break;
+      default:
+        output.push_back(character);
+        break;
+    }
+  }
+  return output;
+}
+
+std::optional<std::string> extract_json_string(std::string_view json, std::string_view key) {
+  const std::string marker = '"' + std::string(key) + "\":";
+  const std::size_t key_pos = json.find(marker);
+  if (key_pos == std::string_view::npos) {
+    return std::nullopt;
+  }
+  std::size_t cursor = key_pos + marker.size();
+  while (cursor < json.size() && std::isspace(static_cast<unsigned char>(json[cursor])) != 0) {
+    ++cursor;
+  }
+  if (cursor >= json.size() || json[cursor] != '"') {
+    return std::nullopt;
+  }
+  ++cursor;
+
+  std::string output;
+  bool escape = false;
+  while (cursor < json.size()) {
+    const char character = json[cursor++];
+    if (escape) {
+      switch (character) {
+        case 'n':
+          output.push_back('\n');
+          break;
+        case 'r':
+          output.push_back('\r');
+          break;
+        case 't':
+          output.push_back('\t');
+          break;
+        default:
+          output.push_back(character);
+          break;
+      }
+      escape = false;
+      continue;
+    }
+    if (character == '\\') {
+      escape = true;
+      continue;
+    }
+    if (character == '"') {
+      return output;
+    }
+    output.push_back(character);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::uint32_t> extract_json_u32(std::string_view json, std::string_view key) {
+  const std::string marker = '"' + std::string(key) + "\":";
+  const std::size_t key_pos = json.find(marker);
+  if (key_pos == std::string_view::npos) {
+    return std::nullopt;
+  }
+  std::size_t cursor = key_pos + marker.size();
+  while (cursor < json.size() && std::isspace(static_cast<unsigned char>(json[cursor])) != 0) {
+    ++cursor;
+  }
+  std::size_t end = cursor;
+  while (end < json.size() && std::isdigit(static_cast<unsigned char>(json[end])) != 0) {
+    ++end;
+  }
+  if (end == cursor) {
+    return std::nullopt;
+  }
+  return static_cast<std::uint32_t>(std::stoul(std::string(json.substr(cursor, end - cursor))));
 }
 
 }  // namespace
@@ -377,6 +570,365 @@ private:
 };
 #endif
 
+class OpenVinoGenAiImageProcessor final : public IImageProcessor {
+public:
+  OpenVinoGenAiImageProcessor(
+    std::filesystem::path pipeline_directory,
+    std::string model_id,
+    std::string accelerator_device,
+    std::string text_encode_device,
+    std::string denoise_device,
+    std::string vae_device,
+    std::string artifact_kind,
+    std::string style_prompt_mode,
+    std::string style_prompt,
+    std::wstring cache_dir,
+    std::wstring performance_hint,
+    std::uint32_t num_inference_steps,
+    double strength,
+    double guidance_scale)
+    : pipeline_directory_(std::move(pipeline_directory)),
+      model_id_(std::move(model_id)),
+      accelerator_device_(format_device_route_label(
+        accelerator_device,
+        text_encode_device,
+        denoise_device,
+        vae_device)),
+      shared_device_(std::move(accelerator_device)),
+      text_encode_device_(std::move(text_encode_device)),
+      denoise_device_(std::move(denoise_device)),
+      vae_device_(std::move(vae_device)),
+      artifact_kind_(std::move(artifact_kind)),
+      style_prompt_mode_(std::move(style_prompt_mode)),
+      style_prompt_(std::move(style_prompt)),
+      cache_dir_(std::move(cache_dir)),
+      performance_hint_(std::move(performance_hint)),
+      num_inference_steps_(num_inference_steps),
+      strength_(strength),
+      guidance_scale_(guidance_scale) {}
+
+  ~OpenVinoGenAiImageProcessor() override {
+    shutdownWorker();
+  }
+
+  bool initialize(std::string& error) {
+    if (!std::filesystem::exists(pipeline_directory_)) {
+      error = "pipeline_dir_missing";
+      return false;
+    }
+    if (!std::filesystem::is_directory(pipeline_directory_)) {
+      error = "pipeline_dir_not_directory";
+      return false;
+    }
+
+    const auto script_path = worker_script_path();
+    if (!std::filesystem::exists(script_path)) {
+      error = "openvino_genai_worker_missing";
+      return false;
+    }
+
+    const std::wstring local_app_data = expand_environment_strings(L"%LOCALAPPDATA%");
+    temp_directory_ = (local_app_data.empty() ? std::filesystem::temp_directory_path() : std::filesystem::path(local_app_data))
+                      / "DefGame"
+                      / "tmp"
+                      / "openvino_genai";
+    std::error_code ec;
+    std::filesystem::create_directories(temp_directory_, ec);
+
+    return launchWorker(script_path, error);
+  }
+
+  bool process(const CpuImage& input_image, CpuImage& output_image, std::string& error) override {
+    if (!initialized_) {
+      error = "openvino_genai_processor_not_initialized";
+      return false;
+    }
+
+    const std::filesystem::path input_path = temp_directory_ / "frame-input.raw";
+    const std::filesystem::path output_path = temp_directory_ / "frame-output.raw";
+    if (!writeRawImage(input_path, input_image, error)) {
+      return false;
+    }
+
+    std::ostringstream request;
+    request << "{"
+            << "\"cmd\":\"process\","
+            << "\"input_path\":\"" << escape_json(to_utf8(input_path.wstring())) << "\","
+            << "\"output_path\":\"" << escape_json(to_utf8(output_path.wstring())) << "\","
+            << "\"width\":" << input_image.width << ','
+            << "\"height\":" << input_image.height << ','
+            << "\"prompt\":\"" << escape_json(resolvePrompt()) << "\""
+            << "}\n";
+
+    if (!writeLine(request.str(), error)) {
+      return false;
+    }
+
+    std::string response;
+    if (!readLine(response, error)) {
+      return false;
+    }
+
+    const auto status = extract_json_string(response, "status");
+    if (!status || *status != "ok") {
+      error = extract_json_string(response, "error").value_or("openvino_genai_process_failed");
+      return false;
+    }
+
+    const auto width = extract_json_u32(response, "width");
+    const auto height = extract_json_u32(response, "height");
+    if (!width || !height) {
+      error = "openvino_genai_response_invalid";
+      return false;
+    }
+
+    if (!readRawImage(output_path, *width, *height, output_image, error)) {
+      return false;
+    }
+    return true;
+  }
+
+  [[nodiscard]] std::string activeProvider() const override {
+    return std::string(kProviderOpenVino);
+  }
+
+  [[nodiscard]] std::string modelId() const override {
+    return model_id_;
+  }
+
+  [[nodiscard]] std::string backendKind() const override {
+    return std::string(kBackendOpenVinoGenAi);
+  }
+
+  [[nodiscard]] std::string acceleratorDevice() const override {
+    return accelerator_device_;
+  }
+
+  [[nodiscard]] std::string artifactKind() const override {
+    return artifact_kind_;
+  }
+
+  [[nodiscard]] std::string stylePromptMode() const override {
+    return style_prompt_mode_;
+  }
+
+private:
+  [[nodiscard]] std::string resolvePrompt() const {
+    if (!style_prompt_.empty()) {
+      return style_prompt_;
+    }
+    return "preserve original game art, cleaner textures, readable ui, natural remaster";
+  }
+
+  bool launchWorker(const std::filesystem::path& script_path, std::string& error) {
+    SECURITY_ATTRIBUTES attrs{};
+    attrs.nLength = sizeof(attrs);
+    attrs.bInheritHandle = TRUE;
+
+    HANDLE worker_stdout_write = nullptr;
+    HANDLE worker_stdin_read = nullptr;
+    if (!CreatePipe(&worker_stdout_read_, &worker_stdout_write, &attrs, 0) ||
+        !CreatePipe(&worker_stdin_read, &worker_stdin_write_, &attrs, 0)) {
+      error = "openvino_genai_worker_pipe_failed";
+      closeHandle(worker_stdout_write);
+      closeHandle(worker_stdin_read);
+      shutdownWorker();
+      return false;
+    }
+
+    SetHandleInformation(worker_stdout_read_, HANDLE_FLAG_INHERIT, 0);
+    SetHandleInformation(worker_stdin_write_, HANDLE_FLAG_INHERIT, 0);
+
+    std::wstringstream command_line;
+    command_line << L"python -u \"" << script_path.wstring() << L"\" --mode server"
+                 << L" --pipeline-dir \"" << pipeline_directory_.wstring() << L"\""
+                 << L" --device \"" << utf8_to_wide(shared_device_) << L"\""
+                 << L" --num-inference-steps \"" << num_inference_steps_ << L"\""
+                 << L" --strength \"" << strength_ << L"\""
+                 << L" --guidance-scale \"" << guidance_scale_ << L"\"";
+    if (!text_encode_device_.empty()) {
+      command_line << L" --text-device \"" << utf8_to_wide(text_encode_device_) << L"\"";
+    }
+    if (!denoise_device_.empty()) {
+      command_line << L" --denoise-device \"" << utf8_to_wide(denoise_device_) << L"\"";
+    }
+    if (!vae_device_.empty()) {
+      command_line << L" --vae-device \"" << utf8_to_wide(vae_device_) << L"\"";
+    }
+    if (!cache_dir_.empty()) {
+      command_line << L" --cache-dir \"" << cache_dir_ << L"\"";
+    }
+    if (!performance_hint_.empty()) {
+      command_line << L" --performance-hint \"" << performance_hint_ << L"\"";
+    }
+    std::wstring mutable_command = command_line.str();
+    mutable_command.push_back(L'\0');
+
+    STARTUPINFOW startup_info{};
+    startup_info.cb = sizeof(startup_info);
+    startup_info.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    startup_info.hStdInput = worker_stdin_read;
+    startup_info.hStdOutput = worker_stdout_write;
+    startup_info.hStdError = worker_stdout_write;
+    startup_info.wShowWindow = SW_HIDE;
+
+    ZeroMemory(&process_information_, sizeof(process_information_));
+    const BOOL created = CreateProcessW(
+      nullptr,
+      mutable_command.data(),
+      nullptr,
+      nullptr,
+      TRUE,
+      CREATE_NO_WINDOW,
+      nullptr,
+      script_path.parent_path().wstring().c_str(),
+      &startup_info,
+      &process_information_);
+
+    closeHandle(worker_stdout_write);
+    closeHandle(worker_stdin_read);
+
+    if (!created) {
+      shutdownWorker();
+      error = "openvino_genai_worker_launch_failed";
+      return false;
+    }
+
+    std::string response;
+    if (!readLine(response, error)) {
+      shutdownWorker();
+      return false;
+    }
+    const auto status = extract_json_string(response, "status");
+    if (!status || *status != "ready") {
+      error = extract_json_string(response, "error").value_or("openvino_genai_worker_start_failed");
+      shutdownWorker();
+      return false;
+    }
+
+    initialized_ = true;
+    return true;
+  }
+
+  bool writeLine(const std::string& line, std::string& error) const {
+    if (worker_stdin_write_ == nullptr) {
+      error = "openvino_genai_worker_stdin_missing";
+      return false;
+    }
+    DWORD written = 0;
+    if (!WriteFile(worker_stdin_write_, line.data(), static_cast<DWORD>(line.size()), &written, nullptr) ||
+        written != line.size()) {
+      error = "openvino_genai_worker_write_failed";
+      return false;
+    }
+    return true;
+  }
+
+  bool readLine(std::string& line, std::string& error) const {
+    line.clear();
+    if (worker_stdout_read_ == nullptr) {
+      error = "openvino_genai_worker_stdout_missing";
+      return false;
+    }
+
+    char character = '\0';
+    DWORD bytes_read = 0;
+    while (ReadFile(worker_stdout_read_, &character, 1, &bytes_read, nullptr) && bytes_read == 1) {
+      if (character == '\n') {
+        return true;
+      }
+      if (character != '\r') {
+        line.push_back(character);
+      }
+    }
+
+    error = line.empty() ? "openvino_genai_worker_read_failed" : line;
+    return false;
+  }
+
+  bool writeRawImage(const std::filesystem::path& path, const CpuImage& image, std::string& error) const {
+    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+    if (!stream.is_open()) {
+      error = "openvino_genai_input_write_failed";
+      return false;
+    }
+    stream.write(reinterpret_cast<const char*>(image.pixels.data()), static_cast<std::streamsize>(image.pixels.size()));
+    if (!stream.good()) {
+      error = "openvino_genai_input_write_failed";
+      return false;
+    }
+    return true;
+  }
+
+  bool readRawImage(
+    const std::filesystem::path& path,
+    std::uint32_t width,
+    std::uint32_t height,
+    CpuImage& image,
+    std::string& error) const {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream.is_open()) {
+      error = "openvino_genai_output_read_failed";
+      return false;
+    }
+    const std::size_t expected_size = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
+    image.width = width;
+    image.height = height;
+    image.pixels.assign(expected_size, 0);
+    stream.read(reinterpret_cast<char*>(image.pixels.data()), static_cast<std::streamsize>(expected_size));
+    if (stream.gcount() != static_cast<std::streamsize>(expected_size)) {
+      error = "openvino_genai_output_size_mismatch";
+      return false;
+    }
+    return true;
+  }
+
+  void closeHandle(HANDLE handle) const {
+    if (handle != nullptr) {
+      CloseHandle(handle);
+    }
+  }
+
+  void shutdownWorker() {
+    if (process_information_.hProcess != nullptr) {
+      std::string ignored_error;
+      const std::string shutdown_message = "{\"cmd\":\"shutdown\"}\n";
+      (void)writeLine(shutdown_message, ignored_error);
+      WaitForSingleObject(process_information_.hProcess, 2000);
+    }
+    closeHandle(process_information_.hThread);
+    closeHandle(process_information_.hProcess);
+    process_information_.hThread = nullptr;
+    process_information_.hProcess = nullptr;
+    closeHandle(worker_stdout_read_);
+    closeHandle(worker_stdin_write_);
+    worker_stdout_read_ = nullptr;
+    worker_stdin_write_ = nullptr;
+    initialized_ = false;
+  }
+
+  std::filesystem::path pipeline_directory_;
+  std::string model_id_;
+  std::string accelerator_device_;
+  std::string shared_device_;
+  std::string text_encode_device_;
+  std::string denoise_device_;
+  std::string vae_device_;
+  std::string artifact_kind_;
+  std::string style_prompt_mode_;
+  std::string style_prompt_;
+  std::wstring cache_dir_;
+  std::wstring performance_hint_;
+  std::uint32_t num_inference_steps_{1};
+  double strength_{0.18};
+  double guidance_scale_{1.0};
+  std::filesystem::path temp_directory_;
+  PROCESS_INFORMATION process_information_{};
+  HANDLE worker_stdout_read_{nullptr};
+  HANDLE worker_stdin_write_{nullptr};
+  bool initialized_{false};
+};
+
 AiPipeline::AiPipeline(
   const RuntimeConfig& config,
   ID3D11Device* device,
@@ -514,7 +1066,9 @@ bool AiPipeline::initializeAiMode() {
   state_.backend_kind = processor_->backendKind();
   state_.accelerator_device = processor_->acceleratorDevice();
   state_.artifact_kind = processor_->artifactKind();
-  state_.render_mode = state_.backend_kind == kBackendDiagnostic ? "diagnostic_remaster" : "onnx_inference";
+  state_.render_mode = state_.backend_kind == kBackendDiagnostic
+                         ? "diagnostic_remaster"
+                         : (state_.backend_kind == kBackendOpenVinoGenAi ? "openvino_image2image" : "onnx_inference");
   state_.fallback_reason = fallback_reason;
   state_.style_prompt_mode = processor_->stylePromptMode();
   state_.style_prompt_applied = state_.style_prompt_mode == kStylePromptApplied;
@@ -618,23 +1172,34 @@ bool AiPipeline::prepareProcessor(
   const auto artifact_kind = active_backend_profile_.artifact_kind.empty()
                                ? std::string(kArtifactOnnx)
                                : normalize_ascii(active_backend_profile_.artifact_kind);
+  const bool pipeline_dir_artifact = artifact_kind == kArtifactPipelineDir;
+  const bool openvino_genai_backend = backend_kind == kBackendOpenVinoGenAi || pipeline_dir_artifact;
   const auto style_prompt_mode = active_backend_profile_.style_prompt_mode.empty()
                                    ? std::string(kStylePromptRecordedOnly)
                                    : normalize_ascii(active_backend_profile_.style_prompt_mode);
   const auto accelerator_device = to_utf8(expand_environment_strings(
     active_backend_profile_.device_preference.empty() ? widen_ascii(std::string(requested_provider))
                                                       : active_backend_profile_.device_preference));
+  const auto text_encode_device = resolve_stage_device(
+    active_backend_profile_.text_encode_device,
+    accelerator_device.empty() ? std::string_view("AUTO:NPU,GPU,CPU") : std::string_view(accelerator_device));
+  const auto denoise_device = resolve_stage_device(
+    active_backend_profile_.denoise_device,
+    accelerator_device.empty() ? std::string_view("AUTO:NPU,GPU,CPU") : std::string_view(accelerator_device));
+  const auto vae_device = resolve_stage_device(
+    active_backend_profile_.vae_device,
+    accelerator_device.empty() ? std::string_view("AUTO:NPU,GPU,CPU") : std::string_view(accelerator_device));
   const std::wstring load_config_json = expand_environment_strings(active_backend_profile_.load_config_json);
   const std::wstring cache_dir = expand_environment_strings(active_backend_profile_.cache_dir);
 
   if (artifact_path.empty()) {
-    fallback_reason = "model_path_missing";
+    fallback_reason = pipeline_dir_artifact ? "pipeline_dir_missing" : "model_path_missing";
     return false;
   }
 
   std::string preferred_provider = normalize_ascii(std::string(requested_provider));
   if (preferred_provider == kProviderAuto) {
-    if (backend_kind == kBackendOpenVino) {
+    if (backend_kind == kBackendOpenVino || backend_kind == kBackendOpenVinoGenAi) {
       preferred_provider = std::string(kProviderOpenVino);
     } else if (backend_kind == kBackendDirectMl) {
       preferred_provider = std::string(kProviderDirectMl);
@@ -662,6 +1227,10 @@ bool AiPipeline::prepareProcessor(
   auto create_ort_processor = [&](std::string provider_name,
                                   std::string processor_backend_kind,
                                   std::string processor_accelerator_device) -> bool {
+    if (pipeline_dir_artifact) {
+      fallback_reason = "pipeline_dir_requires_openvino_genai";
+      return false;
+    }
     if (artifact_path_utf8.starts_with("stub://")) {
       fallback_reason = "diagnostic_backend_requested";
       return false;
@@ -701,9 +1270,53 @@ bool AiPipeline::prepareProcessor(
 #endif
   };
 
+  auto create_openvino_genai_processor = [&](std::string processor_accelerator_device,
+                                             std::string processor_text_encode_device,
+                                             std::string processor_denoise_device,
+                                             std::string processor_vae_device) -> bool {
+    if (artifact_path_utf8.starts_with("stub://")) {
+      fallback_reason = "diagnostic_backend_requested";
+      return false;
+    }
+    if (!std::filesystem::exists(artifact_path)) {
+      fallback_reason = "pipeline_dir_missing";
+      return false;
+    }
+    if (!std::filesystem::is_directory(artifact_path)) {
+      fallback_reason = "pipeline_dir_not_directory";
+      return false;
+    }
+
+    auto openvino_processor = std::make_unique<OpenVinoGenAiImageProcessor>(
+      std::filesystem::path(artifact_path),
+      profile.model_id.empty() ? std::string("openvino-image2image-pipeline") : profile.model_id,
+      processor_accelerator_device.empty() ? std::string("AUTO:NPU,GPU,CPU") : std::move(processor_accelerator_device),
+      std::move(processor_text_encode_device),
+      std::move(processor_denoise_device),
+      std::move(processor_vae_device),
+      artifact_kind.empty() ? std::string(kArtifactPipelineDir) : artifact_kind,
+      style_prompt_mode.empty() ? std::string(kStylePromptApplied) : style_prompt_mode,
+      config_.style_prompt,
+      cache_dir,
+      active_backend_profile_.performance_hint,
+      active_backend_profile_.num_inference_steps,
+      active_backend_profile_.strength,
+      active_backend_profile_.guidance_scale);
+    std::string openvino_error;
+    if (!openvino_processor->initialize(openvino_error)) {
+      fallback_reason = openvino_error;
+      return false;
+    }
+    processor_ = std::move(openvino_processor);
+    return true;
+  };
+
   auto create_cpu_processor = [&]() -> bool {
     if (backend_kind == kBackendDiagnostic || artifact_path_utf8.starts_with("stub://")) {
       return create_diagnostic_processor();
+    }
+    if (openvino_genai_backend) {
+      return create_openvino_genai_processor("CPU", "CPU", "CPU", "CPU");
     }
 
     return create_ort_processor(std::string(kProviderCpu), std::string(kBackendCpu), "cpu");
@@ -713,6 +1326,13 @@ bool AiPipeline::prepareProcessor(
     if (backend_kind == kBackendDiagnostic || artifact_path_utf8.starts_with("stub://")) {
       fallback_reason = "diagnostic_backend_requested";
       return false;
+    }
+    if (openvino_genai_backend) {
+      return create_openvino_genai_processor(
+        accelerator_device.empty() ? "AUTO:NPU,GPU,CPU" : accelerator_device,
+        text_encode_device,
+        denoise_device,
+        vae_device);
     }
 
 #if DEFGAME_HAS_ONNXRUNTIME

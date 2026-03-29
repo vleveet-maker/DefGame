@@ -1,3 +1,5 @@
+#include "test_paths.h"
+
 #include <windows.h>
 
 #include <cstdlib>
@@ -78,7 +80,7 @@ bool write_catalog(
          << "exe_path=" << fake_game_path.string() << "\n"
          << "working_dir=" << working_directory.string() << "\n"
          << "launch_args=--ready-file \"" << ready_file_path.string() << "\"\n"
-         << "capture_source=desktop\n"
+         << "capture_source=test-window\n"
          << "preferred_backend=auto\n"
          << "default_profile=safe\n"
          << "pace_class=slow\n"
@@ -134,8 +136,7 @@ int main() {
     exe_dir / ("phase5-compat-session-" + std::to_string(GetCurrentProcessId()) + ".json");
   const auto catalog_path = exe_dir / ("phase5-compat-catalog-" + std::to_string(GetCurrentProcessId()) + ".ini");
   const auto ready_file = exe_dir / ("phase5-compat-ready-" + std::to_string(GetCurrentProcessId()) + ".txt");
-  const auto compatibility_fixture =
-    exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "compatibility_profiles.ini";
+  const auto compatibility_fixture = defgame::tests::FixtureRoot(exe_dir) / "compatibility_profiles.ini";
 
   std::filesystem::remove(report_path);
   std::filesystem::remove(session_report_path);

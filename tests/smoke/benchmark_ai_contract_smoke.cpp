@@ -1,3 +1,5 @@
+#include "test_paths.h"
+
 #include <windows.h>
 
 #include <filesystem>
@@ -32,9 +34,9 @@ constexpr const char* kJsonKeys[] = {
 };
 
 std::filesystem::path current_directory() {
-  std::vector<char> buffer(MAX_PATH);
-  const DWORD length = GetModuleFileNameA(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-  return std::filesystem::path(std::string(buffer.data(), length)).parent_path();
+  std::vector<wchar_t> buffer(MAX_PATH);
+  const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+  return std::filesystem::path(std::wstring(buffer.data(), length)).parent_path();
 }
 
 std::string read_all(HANDLE handle) {
@@ -67,6 +69,45 @@ bool contains_marker(const std::string& json, const std::string& marker) {
   return json.find(marker) != std::string::npos;
 }
 
+std::wstring quote_argument(std::wstring_view value) {
+  if (value.empty()) {
+    return L"\"\"";
+  }
+  if (value.find_first_of(L" \t\"") == std::wstring_view::npos) {
+    return std::wstring(value);
+  }
+
+  std::wstring quoted;
+  quoted.push_back(L'"');
+  std::size_t backslash_count = 0;
+  for (const wchar_t character : value) {
+    if (character == L'\\') {
+      ++backslash_count;
+      continue;
+    }
+    if (character == L'"') {
+      quoted.append(backslash_count * 2 + 1, L'\\');
+      quoted.push_back(L'"');
+      backslash_count = 0;
+      continue;
+    }
+    if (backslash_count > 0) {
+      quoted.append(backslash_count, L'\\');
+      backslash_count = 0;
+    }
+    quoted.push_back(character);
+  }
+  if (backslash_count > 0) {
+    quoted.append(backslash_count * 2, L'\\');
+  }
+  quoted.push_back(L'"');
+  return quoted;
+}
+
+std::wstring widen_ascii(std::string_view value) {
+  return std::wstring(value.begin(), value.end());
+}
+
 bool run_benchmark(const std::string& arguments, std::string& output) {
   SECURITY_ATTRIBUTES attrs{};
   attrs.nLength = sizeof(attrs);
@@ -81,26 +122,26 @@ bool run_benchmark(const std::string& arguments, std::string& output) {
   SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
 
   const auto benchmark_path = current_directory() / "defgame_benchmark.exe";
-  STARTUPINFOA startup_info{};
+  STARTUPINFOW startup_info{};
   startup_info.cb = sizeof(startup_info);
   startup_info.dwFlags = STARTF_USESTDHANDLES;
   startup_info.hStdOutput = write_pipe;
   startup_info.hStdError = write_pipe;
 
-  const std::string command_string = '"' + benchmark_path.string() + "\" " + arguments;
-  std::vector<char> mutable_command(command_string.begin(), command_string.end());
+  const std::wstring command_string = quote_argument(benchmark_path.wstring()) + L" " + widen_ascii(arguments);
+  std::vector<wchar_t> mutable_command(command_string.begin(), command_string.end());
   mutable_command.push_back('\0');
 
   PROCESS_INFORMATION process_info{};
-  const BOOL created = CreateProcessA(
-    benchmark_path.string().c_str(),
+  const BOOL created = CreateProcessW(
+    nullptr,
     mutable_command.data(),
     nullptr,
     nullptr,
     TRUE,
     CREATE_NO_WINDOW,
     nullptr,
-    current_directory().string().c_str(),
+    current_directory().wstring().c_str(),
     &startup_info,
     &process_info);
 
@@ -126,9 +167,9 @@ bool run_benchmark(const std::string& arguments, std::string& output) {
 
 int main() {
   const auto exe_dir = current_directory();
-  const auto fixture_path = exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "inference_profiles.ini";
-  const auto accelerator_fixture =
-    exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "accelerator_backends.ini";
+  const auto fixture_root = defgame::tests::FixtureRoot(exe_dir);
+  const auto fixture_path = fixture_root / "inference_profiles.ini";
+  const auto accelerator_fixture = fixture_root / "accelerator_backends.ini";
   const auto baseline_report = exe_dir / ("benchmark-baseline-" + std::to_string(GetCurrentProcessId()) + ".json");
   const auto ai_report = exe_dir / ("benchmark-ai-" + std::to_string(GetCurrentProcessId()) + ".json");
   const auto bypass_report = exe_dir / ("benchmark-bypass-" + std::to_string(GetCurrentProcessId()) + ".json");

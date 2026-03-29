@@ -104,6 +104,9 @@ std::wstring base_runtime_title_for(const inference::PipelineState& pipeline_sta
   if (pipeline_state.backend_kind == "openvino") {
     return L"DefGame OpenVINO Output";
   }
+  if (pipeline_state.backend_kind == "openvino_genai" || pipeline_state.render_mode == "openvino_image2image") {
+    return L"DefGame OpenVINO Pipeline Output";
+  }
   if (pipeline_state.backend_kind == "tensorrt") {
     return L"DefGame TensorRT Output";
   }

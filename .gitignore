@@ -1,2 +1,21 @@
 .codex/
+.planning/
 build/
+Game/
+sd-turbo-src/
+kernel.errors.txt
+
+# Python helper caches
+__pycache__/
+*.pyc
+
+# Local editor and OS noise
+.vs/
+.idea/
+Thumbs.db
+Desktop.ini
+
+# Optional local scratch/output areas
+tmp/
+temp/
+logs/

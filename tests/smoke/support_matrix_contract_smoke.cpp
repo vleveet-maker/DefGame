@@ -1,3 +1,5 @@
+#include "test_paths.h"
+
 #include <windows.h>
 
 #include <cstdlib>
@@ -75,7 +77,7 @@ bool run_generator(
 
   PROCESS_INFORMATION process_info{};
   const BOOL created = CreateProcessW(
-    generator_path.wstring().c_str(),
+    nullptr,
     mutable_command.data(),
     nullptr,
     nullptr,
@@ -102,7 +104,7 @@ int main() {
   const auto exe_dir = current_directory();
   const auto generator_path = exe_dir / "defgame_support_matrix.exe";
   const auto output_path = exe_dir / ("phase5-support-matrix-" + std::to_string(GetCurrentProcessId()) + ".md");
-  const auto fixture_root = exe_dir.parent_path().parent_path() / "tests" / "fixtures";
+  const auto fixture_root = defgame::tests::FixtureRoot(exe_dir);
   const auto games_config = fixture_root / "support_matrix_games.ini";
   const auto compatibility_config = fixture_root / "support_matrix_compatibility.ini";
 

@@ -71,6 +71,17 @@ function(defgame_apply_runtime_target_settings target_name)
                 "$<TARGET_FILE_DIR:${target_name}>")
     endforeach()
   endif()
+
+  set(DEFGAME_OPENVINO_GENAI_WORKER "${CMAKE_SOURCE_DIR}/scripts/openvino_genai_worker.py")
+  if(EXISTS "${DEFGAME_OPENVINO_GENAI_WORKER}")
+    add_custom_command(
+      TARGET ${target_name}
+      POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${target_name}>/scripts"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+              "${DEFGAME_OPENVINO_GENAI_WORKER}"
+              "$<TARGET_FILE_DIR:${target_name}>/scripts/openvino_genai_worker.py")
+  endif()
 endfunction()
 
 add_executable(defgame_app

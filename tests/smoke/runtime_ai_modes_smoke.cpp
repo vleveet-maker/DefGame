@@ -1,3 +1,5 @@
+#include "test_paths.h"
+
 #include <windows.h>
 
 #include <filesystem>
@@ -9,9 +11,9 @@
 namespace {
 
 std::filesystem::path current_directory() {
-  std::vector<char> buffer(MAX_PATH);
-  const DWORD length = GetModuleFileNameA(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-  return std::filesystem::path(std::string(buffer.data(), length)).parent_path();
+  std::vector<wchar_t> buffer(MAX_PATH);
+  const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+  return std::filesystem::path(std::wstring(buffer.data(), length)).parent_path();
 }
 
 std::string read_all(HANDLE handle) {
@@ -37,6 +39,45 @@ bool contains_any(const std::string& output, std::initializer_list<const char*> 
   return false;
 }
 
+std::wstring quote_argument(std::wstring_view value) {
+  if (value.empty()) {
+    return L"\"\"";
+  }
+  if (value.find_first_of(L" \t\"") == std::wstring_view::npos) {
+    return std::wstring(value);
+  }
+
+  std::wstring quoted;
+  quoted.push_back(L'"');
+  std::size_t backslash_count = 0;
+  for (const wchar_t character : value) {
+    if (character == L'\\') {
+      ++backslash_count;
+      continue;
+    }
+    if (character == L'"') {
+      quoted.append(backslash_count * 2 + 1, L'\\');
+      quoted.push_back(L'"');
+      backslash_count = 0;
+      continue;
+    }
+    if (backslash_count > 0) {
+      quoted.append(backslash_count, L'\\');
+      backslash_count = 0;
+    }
+    quoted.push_back(character);
+  }
+  if (backslash_count > 0) {
+    quoted.append(backslash_count * 2, L'\\');
+  }
+  quoted.push_back(L'"');
+  return quoted;
+}
+
+std::wstring widen_ascii(std::string_view value) {
+  return std::wstring(value.begin(), value.end());
+}
+
 bool run_case(const std::filesystem::path& app_path, const std::string& arguments, std::string& output) {
   SECURITY_ATTRIBUTES attrs{};
   attrs.nLength = sizeof(attrs);
@@ -50,26 +91,26 @@ bool run_case(const std::filesystem::path& app_path, const std::string& argument
 
   SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
 
-  STARTUPINFOA startup_info{};
+  STARTUPINFOW startup_info{};
   startup_info.cb = sizeof(startup_info);
   startup_info.dwFlags = STARTF_USESTDHANDLES;
   startup_info.hStdOutput = write_pipe;
   startup_info.hStdError = write_pipe;
 
-  const std::string command_string = '"' + app_path.string() + "\" " + arguments;
-  std::vector<char> mutable_command(command_string.begin(), command_string.end());
+  const std::wstring command_string = quote_argument(app_path.wstring()) + L" " + widen_ascii(arguments);
+  std::vector<wchar_t> mutable_command(command_string.begin(), command_string.end());
   mutable_command.push_back('\0');
 
   PROCESS_INFORMATION process_info{};
-  const BOOL created = CreateProcessA(
-    app_path.string().c_str(),
+  const BOOL created = CreateProcessW(
+    nullptr,
     mutable_command.data(),
     nullptr,
     nullptr,
     TRUE,
     CREATE_NO_WINDOW,
     nullptr,
-    current_directory().string().c_str(),
+    current_directory().wstring().c_str(),
     &startup_info,
     &process_info);
 
@@ -96,9 +137,9 @@ bool run_case(const std::filesystem::path& app_path, const std::string& argument
 int main() {
   const auto exe_dir = current_directory();
   const auto app_path = exe_dir / "defgame_app.exe";
-  const auto fixture_path = exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "inference_profiles.ini";
-  const auto accelerator_fixture =
-    exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "accelerator_backends.ini";
+  const auto fixture_root = defgame::tests::FixtureRoot(exe_dir);
+  const auto fixture_path = fixture_root / "inference_profiles.ini";
+  const auto accelerator_fixture = fixture_root / "accelerator_backends.ini";
 
   std::string output;
   std::ostringstream cpu_case;
@@ -159,6 +200,24 @@ int main() {
       !contains(output, "fallback_reason=model_file_missing") ||
       !contains(output, "ai_active=false")) {
     std::cerr << "Missing model markers missing.\nOutput:\n" << output << '\n';
+    return EXIT_FAILURE;
+  }
+
+  std::ostringstream pipeline_dir_case;
+  pipeline_dir_case << "--source test-window --backend auto --duration-ms 250 --metrics-overlay off "
+                    << "--pipeline ai --provider openvino --profile-tier high --style-prompt \"legacy fantasy remaster\" "
+                    << "--inference-config \"" << fixture_path.string() << "\" "
+                    << "--accelerator-config \"" << accelerator_fixture.string() << '"';
+  if (!run_case(app_path, pipeline_dir_case.str(), output)) {
+    std::cerr << "OpenVINO pipeline directory case failed.\n";
+    return EXIT_FAILURE;
+  }
+  if (!contains(output, "active_provider=bypass") ||
+      !contains(output, "present_mode=processed") ||
+      !contains(output, "render_mode=bypass") ||
+      !contains(output, "fallback_reason=pipeline_dir_missing") ||
+      !contains(output, "ai_active=false")) {
+    std::cerr << "OpenVINO pipeline directory markers missing.\nOutput:\n" << output << '\n';
     return EXIT_FAILURE;
   }
 

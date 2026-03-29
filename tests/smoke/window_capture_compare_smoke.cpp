@@ -1,3 +1,5 @@
+#include "test_paths.h"
+
 #include <windows.h>
 
 #include <chrono>
@@ -168,9 +170,9 @@ int main() {
   const auto exe_dir = current_directory();
   const auto fixture_path = exe_dir / "fake_window_game_fixture.exe";
   const auto benchmark_path = exe_dir / "defgame_benchmark.exe";
-  const auto inference_fixture = exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "inference_profiles.ini";
-  const auto accelerator_fixture =
-    exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "accelerator_backends.ini";
+  const auto fixture_root = defgame::tests::FixtureRoot(exe_dir);
+  const auto inference_fixture = fixture_root / "inference_profiles.ini";
+  const auto accelerator_fixture = fixture_root / "accelerator_backends.ini";
   const auto ready_file = exe_dir / ("window-capture-ready-" + std::to_string(GetCurrentProcessId()) + ".txt");
   const auto report_path = exe_dir / ("window-capture-report-" + std::to_string(GetCurrentProcessId()) + ".json");
 

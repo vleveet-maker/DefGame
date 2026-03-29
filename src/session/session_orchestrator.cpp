@@ -129,24 +129,34 @@ std::filesystem::path active_session_path_for(std::wstring_view runtime_exe_path
   return runtime_path.parent_path().parent_path() / "session" / "active-session.json";
 }
 
+std::filesystem::path find_project_config_path(
+  const std::filesystem::path& runtime_path,
+  std::wstring_view filename) {
+  auto current = runtime_path.parent_path();
+  while (!current.empty()) {
+    const auto candidate = current / "config" / std::wstring(filename);
+    if (std::filesystem::exists(candidate)) {
+      return candidate;
+    }
+
+    const auto parent = current.parent_path();
+    if (parent == current) {
+      break;
+    }
+    current = parent;
+  }
+
+  return std::filesystem::current_path() / "config" / std::wstring(filename);
+}
+
 std::filesystem::path inference_config_path_for(std::wstring_view runtime_exe_path) {
   const std::filesystem::path runtime_path = std::filesystem::absolute(std::filesystem::path(std::wstring(runtime_exe_path)));
-  const auto exe_dir = runtime_path.parent_path();
-  const auto project_root_candidate = exe_dir.parent_path().parent_path() / "config" / "inference_profiles.ini";
-  if (std::filesystem::exists(project_root_candidate)) {
-    return project_root_candidate;
-  }
-  return exe_dir.parent_path() / "config" / "inference_profiles.ini";
+  return find_project_config_path(runtime_path, L"inference_profiles.ini");
 }
 
 std::filesystem::path accelerator_config_path_for(std::wstring_view runtime_exe_path) {
   const std::filesystem::path runtime_path = std::filesystem::absolute(std::filesystem::path(std::wstring(runtime_exe_path)));
-  const auto exe_dir = runtime_path.parent_path();
-  const auto project_root_candidate = exe_dir.parent_path().parent_path() / "config" / "accelerator_backends.ini";
-  if (std::filesystem::exists(project_root_candidate)) {
-    return project_root_candidate;
-  }
-  return exe_dir.parent_path() / "config" / "accelerator_backends.ini";
+  return find_project_config_path(runtime_path, L"accelerator_backends.ini");
 }
 
 std::filesystem::path default_runtime_report_path_for(std::wstring_view runtime_exe_path, std::wstring_view game_id) {

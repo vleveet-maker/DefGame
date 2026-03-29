@@ -1,3 +1,5 @@
+#include "test_paths.h"
+
 #include "adaptive/profile_resolver.h"
 #include "config/game_catalog.h"
 #include "gpu/adapter_catalog.h"
@@ -40,7 +42,7 @@ bool assert_equal(std::wstring_view actual, std::wstring_view expected, const ch
 }  // namespace
 
 int wmain() {
-  const auto fixture_root = current_directory().parent_path().parent_path() / "tests" / "fixtures";
+  const auto fixture_root = defgame::tests::FixtureRoot(current_directory());
   const auto games_path = fixture_root / "adaptive_games.ini";
   const auto rules_path = fixture_root / "adaptive_rules.ini";
 

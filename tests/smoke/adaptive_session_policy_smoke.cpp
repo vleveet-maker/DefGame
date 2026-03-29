@@ -1,3 +1,5 @@
+#include "test_paths.h"
+
 #include <windows.h>
 
 #include <cstdlib>
@@ -217,7 +219,7 @@ int main() {
   const auto launcher_path = exe_dir / "defgame_launcher.exe";
   const auto benchmark_path = exe_dir / "defgame_benchmark.exe";
   const auto fake_game_path = exe_dir / "fake_game_fixture.exe";
-  const auto inference_fixture = exe_dir.parent_path().parent_path() / "tests" / "fixtures" / "inference_profiles.ini";
+  const auto inference_fixture = defgame::tests::FixtureRoot(exe_dir) / "inference_profiles.ini";
   const auto catalog_path =
     exe_dir / ("phase4-adaptive-catalog-" + std::to_string(GetCurrentProcessId()) + ".ini");
   const auto ready_file =

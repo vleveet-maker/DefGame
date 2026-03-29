@@ -36,13 +36,26 @@ std::filesystem::path module_directory() {
   return std::filesystem::path(buffer).parent_path();
 }
 
-std::filesystem::path default_catalog_path() {
-  const auto exe_dir = module_directory();
-  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "games.ini";
-  if (std::filesystem::exists(candidate)) {
-    return candidate;
+std::filesystem::path find_project_config_path(std::wstring_view filename) {
+  auto current = module_directory();
+  while (!current.empty()) {
+    const auto candidate = current / "config" / std::wstring(filename);
+    if (std::filesystem::exists(candidate)) {
+      return candidate;
+    }
+
+    const auto parent = current.parent_path();
+    if (parent == current) {
+      break;
+    }
+    current = parent;
   }
-  return std::filesystem::current_path() / "config" / "games.ini";
+
+  return std::filesystem::current_path() / "config" / std::wstring(filename);
+}
+
+std::filesystem::path default_catalog_path() {
+  return find_project_config_path(L"games.ini");
 }
 
 std::filesystem::path default_runtime_path() {
@@ -50,39 +63,19 @@ std::filesystem::path default_runtime_path() {
 }
 
 std::filesystem::path default_adaptive_rules_path() {
-  const auto exe_dir = module_directory();
-  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "adaptive_rules.ini";
-  if (std::filesystem::exists(candidate)) {
-    return candidate;
-  }
-  return std::filesystem::current_path() / "config" / "adaptive_rules.ini";
+  return find_project_config_path(L"adaptive_rules.ini");
 }
 
 std::filesystem::path default_compatibility_profiles_path() {
-  const auto exe_dir = module_directory();
-  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "compatibility_profiles.ini";
-  if (std::filesystem::exists(candidate)) {
-    return candidate;
-  }
-  return std::filesystem::current_path() / "config" / "compatibility_profiles.ini";
+  return find_project_config_path(L"compatibility_profiles.ini");
 }
 
 std::filesystem::path default_inference_profiles_path() {
-  const auto exe_dir = module_directory();
-  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "inference_profiles.ini";
-  if (std::filesystem::exists(candidate)) {
-    return candidate;
-  }
-  return std::filesystem::current_path() / "config" / "inference_profiles.ini";
+  return find_project_config_path(L"inference_profiles.ini");
 }
 
 std::filesystem::path default_accelerator_profiles_path() {
-  const auto exe_dir = module_directory();
-  const auto candidate = exe_dir.parent_path().parent_path() / "config" / "accelerator_backends.ini";
-  if (std::filesystem::exists(candidate)) {
-    return candidate;
-  }
-  return std::filesystem::current_path() / "config" / "accelerator_backends.ini";
+  return find_project_config_path(L"accelerator_backends.ini");
 }
 
 std::filesystem::path default_session_report_path() {
@@ -160,11 +153,14 @@ bool write_smoke_dump(
          << "  \"effective_accelerator_device\": \"" << escape_json(to_utf8(state.effective_accelerator_device)) << "\",\n"
          << "  \"effective_artifact_kind\": \"" << escape_json(to_utf8(state.effective_artifact_kind)) << "\",\n"
          << "  \"effective_style_prompt_mode\": \"" << escape_json(to_utf8(state.effective_style_prompt_mode)) << "\",\n"
+         << "  \"effective_artifact_path\": \"" << escape_json(to_utf8(state.effective_artifact_path)) << "\",\n"
+         << "  \"effective_artifact_issue\": \"" << escape_json(to_utf8(state.effective_artifact_issue)) << "\",\n"
          << "  \"adaptive_reason\": \"" << escape_json(to_utf8(state.adaptive_reason)) << "\",\n"
          << "  \"selected_support_tier\": \"" << escape_json(to_utf8(state.selected_support_tier)) << "\",\n"
          << "  \"selected_validation_lane\": \"" << escape_json(to_utf8(state.selected_validation_lane)) << "\",\n"
          << "  \"selected_wrapper_hint\": \"" << escape_json(to_utf8(state.selected_wrapper_hint)) << "\",\n"
          << "  \"selected_notes_slug\": \"" << escape_json(to_utf8(state.selected_notes_slug)) << "\",\n"
+         << "  \"effective_artifact_ready\": " << (state.effective_artifact_ready ? "true" : "false") << ",\n"
          << "  \"prompt_allows_free_text\": " << (state.prompt_allows_free_text ? "true" : "false") << ",\n"
          << "  \"start_enabled\": " << (state.start_enabled ? "true" : "false") << "\n"
          << "}\n";

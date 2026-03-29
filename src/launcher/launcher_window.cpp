@@ -32,11 +32,71 @@ constexpr const wchar_t* kOverrideModes[] = {
   L"prefer-quality",
 };
 
+std::wstring expand_environment_strings(std::wstring value) {
+  if (value.empty()) {
+    return value;
+  }
+
+  std::vector<wchar_t> buffer(512, L'\0');
+  DWORD written = ExpandEnvironmentStringsW(value.c_str(), buffer.data(), static_cast<DWORD>(buffer.size()));
+  while (written > buffer.size()) {
+    buffer.assign(written, L'\0');
+    written = ExpandEnvironmentStringsW(value.c_str(), buffer.data(), static_cast<DWORD>(buffer.size()));
+  }
+
+  if (written == 0) {
+    return value;
+  }
+
+  return std::wstring(buffer.data(), written - 1);
+}
+
+std::string to_utf8(std::wstring_view value) {
+  if (value.empty()) {
+    return {};
+  }
+
+  const int required = WideCharToMultiByte(
+    CP_UTF8,
+    0,
+    value.data(),
+    static_cast<int>(value.size()),
+    nullptr,
+    0,
+    nullptr,
+    nullptr);
+  if (required <= 0) {
+    return {};
+  }
+
+  std::string output(static_cast<std::size_t>(required), '\0');
+  WideCharToMultiByte(
+    CP_UTF8,
+    0,
+    value.data(),
+    static_cast<int>(value.size()),
+    output.data(),
+    required,
+    nullptr,
+    nullptr);
+  return output;
+}
+
 std::wstring choose_value(std::wstring value, std::wstring_view fallback) {
   if (value.empty()) {
     return std::wstring(fallback);
   }
   return value;
+}
+
+std::wstring format_accelerator_route_label(const config::AcceleratorBackendProfile& profile) {
+  std::wstring text_device = choose_value(profile.text_encode_device, profile.device_preference);
+  std::wstring denoise_device = choose_value(profile.denoise_device, profile.device_preference);
+  std::wstring vae_device = choose_value(profile.vae_device, profile.device_preference);
+  if (!text_device.empty() && text_device == denoise_device && denoise_device == vae_device) {
+    return text_device;
+  }
+  return text_device + L"/" + denoise_device + L"/" + vae_device;
 }
 
 std::filesystem::path default_inference_config_path_for(const std::filesystem::path& runtime_exe_path) {
@@ -301,7 +361,7 @@ LauncherStateSnapshot LauncherWindow::snapshot() const {
   }
 
   if (!state.effective_profile_tier.empty()) {
-    const auto tier_utf8 = std::string(state.effective_profile_tier.begin(), state.effective_profile_tier.end());
+    const auto tier_utf8 = to_utf8(state.effective_profile_tier);
     if (const auto inference_profile = config::FindInferenceProfileForTier(inference_profiles_, tier_utf8)) {
       if (!inference_profile->accelerator_backend_id.empty()) {
         if (const auto* accelerator_profile = config::FindAcceleratorBackendProfileById(
@@ -310,11 +370,32 @@ LauncherStateSnapshot LauncherWindow::snapshot() const {
             accelerator_profile != nullptr) {
           state.effective_backend_kind =
             std::wstring(accelerator_profile->backend_kind.begin(), accelerator_profile->backend_kind.end());
-          state.effective_accelerator_device = accelerator_profile->device_preference;
+          state.effective_accelerator_device = format_accelerator_route_label(*accelerator_profile);
           state.effective_artifact_kind =
             std::wstring(accelerator_profile->artifact_kind.begin(), accelerator_profile->artifact_kind.end());
           state.effective_style_prompt_mode =
             std::wstring(accelerator_profile->style_prompt_mode.begin(), accelerator_profile->style_prompt_mode.end());
+          state.effective_artifact_path = expand_environment_strings(accelerator_profile->artifact_path);
+
+          const auto artifact_path = std::filesystem::path(state.effective_artifact_path);
+          if (state.effective_artifact_kind == L"procedural_filter") {
+            state.effective_artifact_ready = true;
+          } else if (!artifact_path.empty()) {
+            std::error_code ec;
+            const bool exists = std::filesystem::exists(artifact_path, ec);
+            if (!exists || ec) {
+              state.effective_artifact_issue =
+                state.effective_artifact_kind == L"pipeline_dir" ? L"pipeline_dir_missing" : L"artifact_missing";
+            } else if (state.effective_artifact_kind == L"pipeline_dir" &&
+                       !std::filesystem::is_directory(artifact_path, ec)) {
+              state.effective_artifact_issue = L"pipeline_dir_not_directory";
+            } else if (state.effective_artifact_kind == L"onnx" &&
+                       !std::filesystem::is_regular_file(artifact_path, ec)) {
+              state.effective_artifact_issue = L"artifact_not_file";
+            } else {
+              state.effective_artifact_ready = true;
+            }
+          }
         }
       }
     }
@@ -573,13 +654,29 @@ void LauncherWindow::updateStartButton() {
 
   if (snapshot.effective_backend_kind == L"diagnostic_remaster") {
     status += L" | Render: Diagnostic Remaster (CPU, prompt recorded only)";
-  } else if (snapshot.effective_backend_kind == L"openvino") {
+  } else if (snapshot.effective_backend_kind == L"openvino" || snapshot.effective_backend_kind == L"openvino_genai") {
+    const bool pipeline_directory = snapshot.effective_backend_kind == L"openvino_genai";
     status += L" | Render: OpenVINO";
+    if (pipeline_directory) {
+      status += L" Pipeline";
+    }
     if (!snapshot.effective_accelerator_device.empty()) {
       status += L" [" + snapshot.effective_accelerator_device + L"]";
     }
     if (snapshot.effective_style_prompt_mode == L"recorded_only") {
       status += L" (prompt recorded only)";
+    } else if (snapshot.effective_style_prompt_mode == L"applied") {
+      status += L" (prompt applied)";
+    }
+    if (pipeline_directory) {
+      if (snapshot.effective_artifact_ready) {
+        status += L" | Pipeline: ready";
+      } else if (!snapshot.effective_artifact_issue.empty()) {
+        status += L" | Pipeline: " + snapshot.effective_artifact_issue;
+        if (!snapshot.effective_artifact_path.empty()) {
+          status += L" [" + std::filesystem::path(snapshot.effective_artifact_path).filename().wstring() + L"]";
+        }
+      }
     }
   } else if (snapshot.effective_backend_kind == L"tensorrt") {
     status += L" | Render: TensorRT";
